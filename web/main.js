@@ -8,6 +8,7 @@ function createViz() {
   initFiche();      // js/fiche.js
   initJoueur();     // js/joueur.js
   initEvolution();  // js/evolution.js
+  initServiceRetour();  // js/service-retour.js
 }
 
 // Onglets : un bouton par section, on affiche celle qui est choisie.

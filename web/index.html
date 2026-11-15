@@ -8,12 +8,17 @@
   <link rel="stylesheet" href="css/fiche.css">
   <link rel="stylesheet" href="css/joueur.css">
   <link rel="stylesheet" href="css/evolution.css">
+  <link rel="stylesheet" href="css/service-retour.css">
   <script src="d3.v7.min.js"></script>
   <script src="main.js"></script>
   <script src="js/services.js"></script>
   <script src="js/fiche.js"></script>
   <script src="js/joueur.js"></script>
   <script src="js/evolution.js"></script>
+  <script src="vega.min.js"></script>
+  <script src="vega-lite.min.js"></script>
+  <script src="vega-embed.min.js"></script>
+  <script src="js/service-retour.js"></script>
 </head>
 <body onload="createViz();">
   <header>
@@ -24,6 +29,7 @@
       <button data-tab="view-joueur">Fiche joueur</button>
       <button data-tab="view-fiche">Comparer les joueurs</button>
       <button data-tab="view-evolution">Évolution du style de jeu</button>
+      <button data-tab="view-sr">Service et retour</button>
     </nav>
   </header>
 
@@ -105,16 +111,45 @@
   </section>
 
   <section class="tab" id="view-evolution">
-    <h2>Le jeu au filet, décennie par décennie</h2>
-    <div class="bar">
-      <label>Surface</label>
-      <div class="ev-seg" id="ev-surface"></div>
-      <label>Joueurs (3 au plus)</label>
-      <div id="ev-players"></div>
+    <div class="ev-head">
+      <h2 id="ev-title">Le jeu au filet, décennie par décennie</h2>
+      <div class="ev-seg" id="ev-mode"></div>
     </div>
-    <div id="ev-chart"></div>
-    <p class="ev-legend">Un point = un joueur dans un match noté. Violon : forme de la distribution (tracé à partir de 30 matchs) ; boîte : médiane et quartiles. Matchs de moins de 40 points écartés.</p>
+
+    <div id="ev-net">
+      <div class="bar">
+        <label>Surface</label>
+        <div class="ev-seg" id="ev-surface"></div>
+        <label>Joueurs (3 au plus)</label>
+        <div id="ev-players"></div>
+      </div>
+      <div id="ev-chart"></div>
+      <p class="ev-legend">Un point = un joueur dans un match noté. Violon : forme de la distribution (tracé à partir de 30 matchs) ; boîte : médiane et quartiles. Matchs de moins de 40 points écartés.</p>
+    </div>
+
+    <div id="ev-serve" hidden>
+      <div class="bar">
+        <label for="evb-indicator">Mesure</label>
+        <select id="evb-indicator"></select>
+        <label>Affichage</label>
+        <div class="ev-seg" id="evb-display"></div>
+        <div class="right" id="evb-legend"></div>
+      </div>
+      <div id="evb-chart"></div>
+      <div id="evb-overview"></div>
+      <p class="ev-legend" id="evb-note"></p>
+    </div>
     <div id="ev-tooltip" hidden></div>
+  </section>
+
+  <section class="tab" id="view-sr">
+    <h2>Service et retour : où se placent vainqueurs et perdants ?</h2>
+    <div id="sr-chart">Chargement…</div>
+    <div class="sr-legend">
+      <p>Une case = les joueurs-matchs qui ont gagné cette part de points au service et au retour (cases de 2 points). Au-dessus de la diagonale, le joueur a gagné plus de points sur son service que son adversaire.</p>
+      <p>Tracer un rectangle dans un des deux graphiques : les barres donnent, pour chaque surface, la part de matchs gagnés dans cette zone (trait : intervalle de confiance à 95 %, nombre de joueurs-matchs au-dessus). Sans zone choisie, 50 % par construction. Clic sur une barre : une seule surface ; double-clic : tout effacer.</p>
+      <p>ATP 1991 – mai 2026, moquette laissée de côté, matchs où un joueur a servi moins de 20 points écartés.</p>
+    </div>
   </section>
 
   <footer>Données : Jeff Sackmann / Tennis Abstract, licence CC BY-NC-SA 4.0. Simple messieurs, matchs joués jusqu'au bout.</footer>

@@ -1,0 +1,11 @@
+/* Onglet « Service et retour » */
+#view-sr #sr-chart { min-height: 420px; }
+#view-sr #sr-chart .vega-embed { display: block; }
+#view-sr .sr-legend { margin: 6px 0 0; color: var(--muted); font-size: 12px; max-width: 1050px; }
+#view-sr .sr-legend p { margin: 0 0 3px; }
+/* infobulle de Vega, aux couleurs du thème */
+#vg-tooltip-element {
+  border: 1px solid var(--line) !important; border-radius: 2px !important;
+  background: var(--panel) !important; color: var(--text) !important;
+  font: 12px "Helvetica Neue", Helvetica, Arial, sans-serif !important;
+}

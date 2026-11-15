@@ -44,3 +44,23 @@
   background: var(--panel); font-size: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
 }
 #view-evolution .ev-muted { color: var(--muted); }
+
+/* Titre et bascule entre les deux vues de l'onglet */
+#view-evolution .ev-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+#view-evolution .ev-head h2 { margin: 0; }
+
+/* Vue « le service saison par saison » */
+#view-evolution #evb-chart svg, #view-evolution #evb-overview svg { display: block; width: 100%; height: auto; }
+#view-evolution #evb-indicator { min-width: 260px; }
+#view-evolution #evb-legend { min-height: 34px; }
+#view-evolution .evb-legend-text { fill: var(--muted); font-size: 11px; }
+#view-evolution .evb-bandlabel { fill: var(--text); font-size: 12px; }
+#view-evolution .evb-endlabel { font-size: 12px; font-weight: bold; }
+#view-evolution .evb-mark { stroke: none; }
+#view-evolution .evb-line { fill: none; stroke-width: 2; }
+#view-evolution .evb-ci { fill-opacity: .18; stroke: none; }
+#view-evolution .evb-xaxis .domain { stroke: var(--line); }
+#view-evolution .evb-xaxis text { fill: var(--muted); font-size: 11px; }
+#view-evolution .evb-ov-frame { fill: none; stroke: var(--line); }
+#view-evolution .evb-ov-line { fill: none; stroke-width: 1.2; }
+#view-evolution .evb-brush .selection { fill: var(--muted); fill-opacity: .08; stroke: var(--muted); }

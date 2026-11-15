@@ -8,7 +8,7 @@ Question : qu'est-ce qui sépare le vainqueur du perdant d'un match de tennis, e
 ```
 prepare_data.py   transforme les données brutes en fichiers prêts pour le site
 data/raw/         données brutes, téléchargées à la main (non versionnées)
-web/              le site (D3 v7 inclus), à lancer avec un serveur local
+web/              le site (D3 v7 et Vega / Vega-Lite inclus), à lancer avec un serveur local
   data/           fichiers produits par prepare_data.py
 report/notes.md   choix de conception, pour le rapport
 ```
@@ -78,4 +78,4 @@ puis ouvrir http://localhost:8000. Toutes les vues sont des onglets de cette pag
 
 Photos des joueurs : Wikimedia Commons, auteur et licence de chacune dans `web/data/player_photos.csv`.
 
-Données de Jeff Sackmann / Tennis Abstract, licence [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Les fichiers de `web/data/` en sont dérivés et suivent la même licence. D3.js v7.9.0 (licence ISC).
+Données de Jeff Sackmann / Tennis Abstract, licence [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Les fichiers de `web/data/` en sont dérivés et suivent la même licence. D3.js v7.9.0 (licence ISC). Vega 6.2.0, Vega-Lite 6.4.3 et vega-embed 7.1.0 (licence BSD-3-Clause).
