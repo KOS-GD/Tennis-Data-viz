@@ -321,6 +321,7 @@
     drawProfile(sel);
     drawTimeline(sel, "draw");
     drawRivals(sel);
+    svSetPlayers(sel.map(s => ({ name: s.p.name, color: color(s) })));   // courts de service (services.js)
   }
 
   // ---------------------------------------------------------------------------
