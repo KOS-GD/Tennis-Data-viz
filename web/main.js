@@ -3,7 +3,6 @@
 function createViz() {
   initTabs();
   initServices();       // js/services.js
-  initFiche();          // js/fiche.js
   initJoueur();         // js/joueur.js
   initEvolution();      // js/evolution.js
   initServiceRetour();  // js/service-retour.js
