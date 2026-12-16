@@ -24,7 +24,6 @@
   <header>
     <h1>Ce qui fait gagner au tennis</h1>
     <nav id="tabs">
-      <button data-tab="donnees">Les données</button>
       <button data-tab="services">Services</button>
       <button data-tab="view-joueur">Fiche joueur</button>
       <button data-tab="view-fiche">Comparer les joueurs</button>
@@ -33,17 +32,12 @@
     </nav>
   </header>
 
-  <section class="tab" id="donnees">
-    <h2>Les données</h2>
-    <div id="summary"></div>
-  </section>
-
   <section class="tab" id="services">
     <h2>Où servent-ils ?</h2>
     <div class="bar">
       <label for="sv-player">Joueur</label>
       <select id="sv-player"></select>
-      <span class="sv-key right"><span class="sv-ball"></span>120 balles par court, réparties comme ses services</span>
+      <span class="sv-key right"><span class="sv-ball"></span>répartition de ses services</span>
       <div id="sv-legend"></div>
     </div>
     <div id="sv-courts"></div>
@@ -79,7 +73,6 @@
         <div id="jo-chart"></div>
         <div class="legend">
           <p><span class="key-median"></span>médiane des <span id="jo-pool">joueurs du groupe</span></p>
-          <p><span class="key-low"></span>peu de données</p>
           <p id="jo-key-ci" hidden><span class="key-ci"></span>intervalle de confiance à 95 %</p>
         </div>
       </div>
@@ -102,8 +95,6 @@
       <div class="legend">
         <div class="chips" id="fj-chips"></div>
         <p><span class="key-median"></span>médiane des <span id="fj-pool">joueurs du groupe</span></p>
-        <p><span class="key-axis"></span>chaque axe va du plus faible au meilleur de ces joueurs</p>
-        <p><span class="key-low"></span>peu de données : moins de 20 matchs, 500 points ou 50 balles de break</p>
         <p id="fj-key-ci" hidden><span class="key-ci"></span>intervalle de confiance à 95 %</p>
       </div>
     </div>
@@ -124,7 +115,6 @@
         <div id="ev-players"></div>
       </div>
       <div id="ev-chart"></div>
-      <p class="ev-legend">Un point = un joueur dans un match noté. Violon : forme de la distribution (tracé à partir de 30 matchs) ; boîte : médiane et quartiles. Matchs de moins de 40 points écartés.</p>
     </div>
 
     <div id="ev-serve" hidden>
@@ -137,21 +127,14 @@
       </div>
       <div id="evb-chart"></div>
       <div id="evb-overview"></div>
-      <p class="ev-legend" id="evb-note"></p>
     </div>
     <div id="ev-tooltip" hidden></div>
   </section>
 
   <section class="tab" id="view-sr">
-    <h2>Service et retour : où se placent vainqueurs et perdants ?</h2>
+    <h2>Service et retour</h2>
     <div id="sr-chart">Chargement…</div>
-    <div class="sr-legend">
-      <p>Une case = les joueurs-matchs qui ont gagné cette part de points au service et au retour (cases de 2 points). Au-dessus de la diagonale, le joueur a gagné plus de points sur son service que son adversaire.</p>
-      <p>Tracer un rectangle dans un des deux graphiques : les barres donnent, pour chaque surface, la part de matchs gagnés dans cette zone (trait : intervalle de confiance à 95 %, nombre de joueurs-matchs au-dessus). Sans zone choisie, 50 % par construction. Clic sur une barre : une seule surface ; double-clic : tout effacer.</p>
-      <p>ATP 1991 – mai 2026, moquette laissée de côté, matchs où un joueur a servi moins de 20 points écartés.</p>
-    </div>
   </section>
 
-  <footer>Données : Jeff Sackmann / Tennis Abstract, licence CC BY-NC-SA 4.0. Simple messieurs, matchs joués jusqu'au bout.</footer>
 </body>
 </html>

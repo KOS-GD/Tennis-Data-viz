@@ -179,7 +179,7 @@
      
     function initControls() {
       d3.select("#fj-pool").text(
-        `${fmtInt(ctx.pool.length)} joueurs avec au moins ${ctx.MIN_MATCHES} matchs ATP depuis 1991`);
+        `${fmtInt(ctx.pool.length)} joueurs (${ctx.MIN_MATCHES} matchs ou plus)`);
      
       d3.select("#fj-player-list").selectAll("option")
         .data(ctx.pool.slice().sort((a, b) => d3.ascending(a.name, b.name)))
@@ -350,7 +350,6 @@
           g.append("path").attr("class", "symbol");
           return g;
         })
-        .classed("low", d => ctx.players.get(d.id).val[d.axis.key].low)
         .attr("transform", d => `translate(${markXY(d, state.mode)})`)
         .on("pointerenter", showMarkTooltip)
         .on("pointermove", moveTooltip)
@@ -358,7 +357,7 @@
         .select("path.symbol")
         .attr("d", d => d3.symbol(ctx.SYMBOLS[d.slot], 70)())
         .attr("stroke", color)
-        .attr("fill", d => ctx.players.get(d.id).val[d.axis.key].low ? "var(--panel)" : color(d));
+        .attr("fill", color);
     }
      
      
@@ -397,7 +396,7 @@
       d3.select("#fj-tooltip").attr("hidden", null).html(`<b>${p.name}</b><br>${a.title}
         <div class="big">${pct(o.v)}</div>
         IC 95 % : ${pct(o.ci[0])} – ${pct(o.ci[1])}<br>
-        <span class="faint">${fmtInt(o.k)} sur ${fmtInt(o.n)} ${a.unit}${o.low ? " · peu de données" : ""}</span>`);
+        <span class="faint">${fmtInt(o.k)} sur ${fmtInt(o.n)} ${a.unit}</span>`);
       moveTooltip(e);
     }
      

@@ -11,7 +11,7 @@ const evCtx = {
   DECADES: [1970, 1980, 1990, 2000, 2010, 2020],
   Y_MAX: 80,              // en %, les rares valeurs au-dessus sont posées sur le bord
   MIN_POINTS: 40,         // matchs trop courts écartés
-  MIN_VIOLIN: 30,         // pas de violon sous 30 matchs dans la décennie
+  MIN_VIOLIN: 2,          // il faut au moins 2 matchs pour tracer un violon
   MAX_SELECTED: 3,
   DURATION: 700,
   SURFACES: ["All", "Hard", "Clay", "Grass"],
@@ -268,14 +268,15 @@ const evbCtx = {
   BAND_H: 64,
   BAND_GAP: 18,
   R: 3.5,                     // rayon des points en mode courbes
-  MIN_MATCHES: 50,            // en dessous, case hachurée et pas de point (gazon 2020 : 2 matchs, pas de Wimbledon)
+  MIN_MATCHES: 1,             // une saison sans aucun match (pas de valeur) reste vide
+  SCALE_MIN: 50,              // saisons prises en compte pour fixer les échelles
   INDICATORS: [
     { key: "gap", name: "Avance du vainqueur au service", unit: " pts",
-      desc: "Points gagnés au service par le vainqueur, moins ceux du perdant : plus l'écart est grand, plus le service fait la différence." },
+      desc: "Points gagnés au service : vainqueur moins perdant." },
     { key: "serve", name: "Points gagnés au service", unit: " %",
-      desc: "Part des points gagnés par le serveur, vainqueurs et perdants confondus." },
+      desc: "Part des points gagnés par le serveur." },
     { key: "ace", name: "Aces par point de service", unit: " %",
-      desc: "Aces pour 100 points de service, vainqueurs et perdants confondus." },
+      desc: "Aces pour 100 points de service." },
   ],
   indicator: "gap",
   display: "bands",
@@ -503,8 +504,11 @@ function evbUpdate(animate) {
   const ctx = evbCtx;
   const ind = evbInd();
   const cells = ctx.cells[ind.key];
-  const ok = cells.filter(d => !d.low);
-  ctx.y.domain([d3.min(ok, d => d.lo), d3.max(ok, d => d.hi)]).nice();
+  // Échelles calculées sur les saisons d'au moins SCALE_MIN matchs (gazon 2020 n'en a que 2) ;
+  // les autres sont dessinées normalement, ramenées au bord si elles dépassent.
+  const ok = cells.filter(d => d.n >= ctx.SCALE_MIN);
+  ctx.y.domain([d3.min(ok, d => d.lo), d3.max(ok, d => d.hi)]).nice().clamp(true);
+  ctx.color.clamp(true);
   const maxDiff = d3.max(ok, d => Math.abs(d.diff));
   ctx.maxDiff = Math.ceil(maxDiff * 2) / 2;
   ctx.color.domain([-ctx.maxDiff, 0, ctx.maxDiff]);
@@ -618,9 +622,9 @@ function evbNote() {
   const ctx = evbCtx;
   const ind = evbInd();
   const how = ctx.display === "bands"
-    ? `Une case = une saison sur une surface. Couleur : écart à la moyenne ${ctx.REF[0]}–${ctx.REF[1]} de la même surface (rouge : plus, bleu : moins).`
-    : "Bande claire : intervalle de confiance à 95 % (points supposés indépendants, donc un peu trop étroit).";
-  d3.select("#evb-note").html(`${ind.desc} ${how}<br>Tous les matchs ATP terminés, saisons ${ctx.SEASONS[0]}–${ctx.SEASONS[1]}, moquette laissée de côté ; case hachurée : moins de ${ctx.MIN_MATCHES} matchs. Glisser sur la vue d'ensemble pour choisir la période ; clic à côté pour tout revoir.`);
+    ? "Rouge : plus que la moyenne de la surface, bleu : moins."
+    : "Bande claire : intervalle de confiance à 95 %.";
+  d3.select("#evb-note").html(`${ind.desc} ${how} Glisser sur la vue d'ensemble pour choisir la période.`);
 }
 
 function evbTooltip(d) {

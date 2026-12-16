@@ -221,7 +221,7 @@
   // ---------------------------------------------------------------------------
 
   function initControls() {
-    d3.select("#jo-pool").text(`${fmtInt(ctx.pool.length)} joueurs avec au moins ${ctx.MIN_MATCHES} matchs ATP depuis 1991`);
+    d3.select("#jo-pool").text(`${fmtInt(ctx.pool.length)} joueurs (${ctx.MIN_MATCHES} matchs ou plus)`);
 
     d3.select("#jo-list").selectAll("option")
       .data(ctx.pool.slice().sort((a, b) => d3.ascending(a.name, b.name)))
@@ -291,7 +291,7 @@
     if (fav && fav.second) {
       favSub = `${pct(fav.best.o.v)} de victoires, `
         + (fav.clear ? `nettement devant ${ctx.SURFACE_LOWER[fav.second.k]} (${pct(fav.second.o.v)})`
-                     : `pas nettement devant ${ctx.SURFACE_LOWER[fav.second.k]} (${pct(fav.second.o.v)}) : intervalles à 95 % qui se chevauchent`);
+                     : `pas nettement devant ${ctx.SURFACE_LOWER[fav.second.k]} (${pct(fav.second.o.v)})`);
     } else if (fav) favSub = `${pct(fav.best.o.v)} de victoires`;
 
     const stats = [
@@ -448,13 +448,12 @@
         g.append("path").attr("class", "symbol").attr("d", d3.symbol(d3.symbolCircle, 70)());
         return g;
       })
-      .classed("low", d => d.o.low)
       .on("pointerenter", showMarkTooltip)
       .on("pointermove", moveTooltip)
       .on("pointerleave", hideTooltip)
       .call(g => g.select("path.symbol")
         .attr("stroke", ctx.COLOR)
-        .attr("fill", d => d.o.low ? "var(--panel)" : ctx.COLOR))
+        .attr("fill", ctx.COLOR))
       .transition("change").duration(ctx.T_CHANGE)
       .attr("transform", d => `translate(${markXY(d, state.mode)})`);
   }
@@ -493,7 +492,7 @@
     d3.select("#jo-tooltip").attr("hidden", null).html(`<b>${d.p.name}</b><br>${a.title}
       <div class="big">${pct(o.v)}</div>
       IC 95 % : ${pct(o.ci[0])} – ${pct(o.ci[1])}<br>
-      <span class="faint">${fmtInt(o.k)} sur ${fmtInt(o.n)} ${a.unit}${o.low ? " · peu de données" : ""}<br>
+      <span class="faint">${fmtInt(o.k)} sur ${fmtInt(o.n)} ${a.unit}<br>
       médiane du groupe : ${pct(med)}</span>`);
     moveTooltip(e);
   }
