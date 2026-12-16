@@ -5,14 +5,12 @@
   <title>Ce qui fait gagner au tennis</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="css/services.css">
-  <link rel="stylesheet" href="css/fiche.css">
   <link rel="stylesheet" href="css/joueur.css">
   <link rel="stylesheet" href="css/evolution.css">
   <link rel="stylesheet" href="css/service-retour.css">
   <script src="d3.v7.min.js"></script>
   <script src="main.js"></script>
   <script src="js/services.js"></script>
-  <script src="js/fiche.js"></script>
   <script src="js/joueur.js"></script>
   <script src="js/evolution.js"></script>
   <script src="js/service-retour.js"></script>
@@ -22,8 +20,7 @@
     <h1>Ce qui fait gagner au tennis</h1>
     <nav id="tabs">
       <button data-tab="services">Services</button>
-      <button data-tab="view-joueur">Fiche joueur</button>
-      <button data-tab="view-fiche">Comparer les joueurs</button>
+      <button data-tab="view-joueur">Joueurs</button>
       <button data-tab="view-evolution">Évolution du style de jeu</button>
       <button data-tab="view-sr">Service et retour</button>
     </nav>
@@ -41,9 +38,9 @@
   </section>
 
   <section class="tab" id="view-joueur">
-    <h2>Fiche joueur</h2>
+    <h2>Joueurs</h2>
     <div class="bar">
-      <label for="jo-input">Joueur</label>
+      <label for="jo-input">Ajouter un joueur</label>
       <input id="jo-input" list="jo-list" placeholder="Rechercher un nom…" autocomplete="off">
       <datalist id="jo-list"></datalist>
       <span class="hint" id="jo-message"></span>
@@ -51,51 +48,32 @@
     </div>
 
     <div class="layout">
-      <div class="side">
-        <div class="identity">
-          <div class="photo" id="jo-photo" role="img"></div>
-          <div class="who">
-            <div class="name" id="jo-name">Chargement…</div>
-            <p id="jo-facts"></p>
-            <p id="jo-career"></p>
-          </div>
-        </div>
-        <h3>Carrière</h3>
-        <div id="jo-stats"></div>
-        <h3>Adversaires</h3>
-        <div id="jo-rivals"></div>
+      <!-- Cartes d'identité : une par joueur (3 au plus) ; elles servent de légende à tout l'onglet -->
+      <div>
+        <div id="jo-cards"></div>
+        <p class="empty" id="jo-empty" hidden>Ajoutez un joueur avec la recherche.</p>
       </div>
-
       <div>
         <div id="jo-chart"></div>
         <div class="legend">
-          <p><span class="key-median"></span>médiane des <span id="jo-pool">joueurs du groupe</span></p>
+          <p><span class="key-median"></span>médiane</p>
           <p id="jo-key-ci" hidden><span class="key-ci"></span>intervalle de confiance à 95 %</p>
         </div>
       </div>
     </div>
-    <div id="jo-tooltip" class="tooltip" hidden></div>
-  </section>
 
-  <section class="tab" id="view-fiche">
-    <h2>Comparer les joueurs</h2>
-    <div class="bar">
-      <label for="fj-player-input">Ajouter un joueur</label>
-      <input id="fj-player-input" list="fj-player-list" placeholder="Nom…" autocomplete="off">
-      <datalist id="fj-player-list"></datalist>
-      <span class="hint" id="fj-message"></span>
-      <span class="right seg" id="fj-mode"></span>
-    </div>
-
-    <div class="layout">
-      <div id="fj-chart">Chargement…</div>
-      <div class="legend">
-        <div class="chips" id="fj-chips"></div>
-        <p><span class="key-median"></span>médiane des <span id="fj-pool">joueurs du groupe</span></p>
-        <p id="fj-key-ci" hidden><span class="key-ci"></span>intervalle de confiance à 95 %</p>
+    <!-- Frise de carrière et adversaires : toute la largeur de l'onglet -->
+    <div class="career" id="jo-career">
+      <div class="bar">
+        <h3>Classement et titres</h3>
+        <span class="right seg" id="jo-xmode"></span>
       </div>
+      <div id="jo-timeline"></div>
+      <div class="tl-key" id="jo-title-key"></div>
+      <h3>Adversaires les plus affrontés</h3>
+      <div id="jo-rivals"></div>
     </div>
-    <div id="fj-tooltip" class="tooltip" hidden></div>
+    <div id="jo-tooltip" class="tooltip" hidden></div>
   </section>
 
   <section class="tab" id="view-evolution">

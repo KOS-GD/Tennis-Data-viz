@@ -11,6 +11,7 @@ Sortie : web/data/, trois sources, une même règle (voir README, « Règles com
   slam_points.csv              point par point des Grands Chelems : un point par ligne (vitesse, échange, distance...)
   charting_player_info.csv     Match Charting : identifiant ATP, pays et classement de chaque joueur noté
   player_photos.csv            photo de chaque joueur (Wikimedia Commons), vignettes dans web/img/players/
+  player_rankings.csv          classement ATP mois par mois des joueurs de la fiche (au moins 200 matchs)
 
 Lancer depuis la racine du dépôt :  python prepare_data.py
 """
@@ -346,6 +347,50 @@ def prepare_charting_player_info(matches: pd.DataFrame) -> pd.DataFrame:
     return to_int(out, ["atp_id", "rank"]).sort_values(["match_id", "player"])
 
 
+RANK_MIN_MATCHES = 200      # mêmes joueurs que la fiche joueur (au moins 200 matchs dans atp_matches.csv)
+RANK_MAX_GAP_DAYS = 183     # au-delà de 6 mois sans classement publié, on le considère inconnu
+                            # (6 mois couvrent le gel du classement ATP de mars à août 2020)
+
+
+def prepare_player_rankings(atp_matches: pd.DataFrame) -> pd.DataFrame:
+    """player_rankings.csv : classement ATP de chaque joueur de la fiche, mois par mois.
+
+    Une ligne par joueur et par mois (`month` = AAAA-MM), du mois de son premier match à celui de son
+    dernier match dans atp_matches.csv. Classement du mois = le meilleur publié dans le mois (fichiers
+    atp_rankings_*, un par semaine) ; un mois sans publication garde le dernier publié avant lui.
+    Il existe même quand le joueur ne joue pas (blessure, pause du circuit en 2020).
+    Pas de ligne si aucun classement n'a été publié dans les 6 mois (joueur non classé, ou trou de l'archive).
+    """
+    players = pd.concat([
+        atp_matches[["w_id", "date"]].rename(columns={"w_id": "player_id"}),
+        atp_matches[["l_id", "date"]].rename(columns={"l_id": "player_id"})])
+    players["date"] = pd.to_datetime(players["date"])
+    span = players.groupby("player_id")["date"].agg(["min", "max", "count"])
+    span = span[span["count"] >= RANK_MIN_MATCHES]
+
+    ranks = pd.concat((pd.read_csv(f) for f in sorted(SACKMANN.glob("atp_rankings_*.csv"))),
+                      ignore_index=True).drop_duplicates(["ranking_date", "player"])
+    ranks = ranks[ranks["player"].isin(span.index)]
+    ranks["date"] = pd.to_datetime(ranks["ranking_date"].astype(str), format="%Y%m%d")
+    ranks = ranks.rename(columns={"player": "player_id"})[["date", "player_id", "rank"]].sort_values("date")
+
+    # une ligne par joueur et par mois de sa carrière, datée du dernier jour du mois
+    months = pd.concat(pd.DataFrame({
+        "player_id": pid,
+        "date": pd.date_range(row["min"].to_period("M").to_timestamp(),
+                              row["max"].to_period("M").to_timestamp(), freq="MS") + pd.offsets.MonthEnd(0)})
+        for pid, row in span.iterrows()).sort_values("date")
+    out = pd.merge_asof(months, ranks, on="date", by="player_id", direction="backward",
+                        tolerance=pd.Timedelta(days=RANK_MAX_GAP_DAYS)).dropna(subset=["rank"])
+    out["month"] = out["date"].dt.strftime("%Y-%m")
+    # meilleur classement publié dans le mois, quand il y en a un (un passage d'une semaine au 1er rang compte)
+    ranks["month"] = ranks["date"].dt.strftime("%Y-%m")
+    best = ranks.groupby(["player_id", "month"])["rank"].min()
+    key = pd.MultiIndex.from_frame(out[["player_id", "month"]])
+    out["rank"] = best.reindex(key).fillna(pd.Series(out["rank"].values, index=key)).values
+    return to_int(out[["player_id", "month", "rank"]], ["rank"]).sort_values(["player_id", "month"])
+
+
 PHOTOS = Path("web/img/players")
 PHOTO_MIN_MATCHES = 50       # joueurs avec au moins 50 matchs dans atp_matches.csv
 HEADERS = {"User-Agent": "TennisDataVizStudentProject/1.0 (educational, non-commercial)"}
@@ -456,6 +501,7 @@ if __name__ == "__main__":
         save(df, name)
     # Tables ajoutées (section 4)
     save(prepare_charting_player_info(charting["charting_matches"]), "charting_player_info")
+    save(prepare_player_rankings(pd.read_csv(OUT / "atp_matches.csv")), "player_rankings")
     try:   # seule étape qui a besoin d'internet
         save(prepare_player_photos(pd.read_csv(OUT / "atp_matches.csv")), "player_photos")
     except OSError as e:
