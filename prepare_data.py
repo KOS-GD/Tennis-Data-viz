@@ -11,7 +11,9 @@ Sortie : web/data/, trois sources, une même règle (voir README, « Règles com
   slam_points.csv              point par point des Grands Chelems : un point par ligne (vitesse, échange, distance...)
   charting_player_info.csv     Match Charting : identifiant ATP, pays et classement de chaque joueur noté
   player_photos.csv            photo de chaque joueur (Wikimedia Commons), vignettes dans web/img/players/
-  player_rankings.csv          classement ATP mois par mois des joueurs de la fiche (au moins 200 matchs)
+  player_rankings.csv          classement ATP mois par mois des joueurs de l'onglet Joueurs (au moins 50 matchs)
+  country_surface.csv          par pays : matchs joués et gagnés par ses joueurs sur chaque surface
+  year_top10.csv               top 10 du classement ATP de fin d'année, 1991-2025, avec le pays de chaque joueur
 
 Lancer depuis la racine du dépôt :  python prepare_data.py
 """
@@ -347,7 +349,7 @@ def prepare_charting_player_info(matches: pd.DataFrame) -> pd.DataFrame:
     return to_int(out, ["atp_id", "rank"]).sort_values(["match_id", "player"])
 
 
-RANK_MIN_MATCHES = 200      # mêmes joueurs que la fiche joueur (au moins 200 matchs dans atp_matches.csv)
+RANK_MIN_MATCHES = 50       # tous les joueurs affichables dans l'onglet Joueurs (au moins 50 matchs)
 RANK_MAX_GAP_DAYS = 183     # au-delà de 6 mois sans classement publié, on le considère inconnu
                             # (6 mois couvrent le gel du classement ATP de mars à août 2020)
 
@@ -389,6 +391,80 @@ def prepare_player_rankings(atp_matches: pd.DataFrame) -> pd.DataFrame:
     key = pd.MultiIndex.from_frame(out[["player_id", "month"]])
     out["rank"] = best.reindex(key).fillna(pd.Series(out["rank"].values, index=key)).values
     return to_int(out[["player_id", "month", "rank"]], ["rank"]).sort_values(["player_id", "month"])
+
+
+# Pays des joueurs (codes CIO de l'archive ATP) -> code ISO 3166 numérique du fond de carte
+# (world-atlas, web/data/countries-110m.json) et nom en français. YUG (Yougoslavie) est rattaché à la Serbie.
+# Pays trop petits pour le fond de carte au 1:110 M (Barbade, Hong Kong, Monaco) : gardés, sans forme sur la carte.
+IOC_COUNTRY = {
+    "ALG": ("012", "Algérie"), "ARG": ("032", "Argentine"), "ARM": ("051", "Arménie"), "AUS": ("036", "Australie"),
+    "AUT": ("040", "Autriche"), "AZE": ("031", "Azerbaïdjan"), "BAH": ("044", "Bahamas"), "BAR": ("052", "Barbade"),
+    "BEL": ("056", "Belgique"), "BEN": ("204", "Bénin"), "BIH": ("070", "Bosnie-Herzégovine"),
+    "BLR": ("112", "Biélorussie"), "BOL": ("068", "Bolivie"), "BRA": ("076", "Brésil"), "BUL": ("100", "Bulgarie"),
+    "CAN": ("124", "Canada"), "CHI": ("152", "Chili"), "CHN": ("156", "Chine"), "CIV": ("384", "Côte d'Ivoire"),
+    "COL": ("170", "Colombie"), "CRC": ("188", "Costa Rica"), "CRO": ("191", "Croatie"), "CYP": ("196", "Chypre"),
+    "CZE": ("203", "Tchéquie"), "DEN": ("208", "Danemark"), "DOM": ("214", "République dominicaine"),
+    "ECU": ("218", "Équateur"), "EGY": ("818", "Égypte"), "ESA": ("222", "Salvador"), "ESP": ("724", "Espagne"),
+    "EST": ("233", "Estonie"), "FIN": ("246", "Finlande"), "FRA": ("250", "France"), "GBR": ("826", "Royaume-Uni"),
+    "GEO": ("268", "Géorgie"), "GER": ("276", "Allemagne"), "GRE": ("300", "Grèce"), "GUA": ("320", "Guatemala"),
+    "HAI": ("332", "Haïti"), "HKG": ("344", "Hong Kong"), "HUN": ("348", "Hongrie"), "INA": ("360", "Indonésie"),
+    "IND": ("356", "Inde"), "IRI": ("364", "Iran"), "IRL": ("372", "Irlande"), "ISR": ("376", "Israël"),
+    "ITA": ("380", "Italie"), "JAM": ("388", "Jamaïque"), "JOR": ("400", "Jordanie"), "JPN": ("392", "Japon"),
+    "KAZ": ("398", "Kazakhstan"), "KEN": ("404", "Kenya"), "KOR": ("410", "Corée du Sud"), "KUW": ("414", "Koweït"),
+    "LAT": ("428", "Lettonie"), "LBN": ("422", "Liban"), "LIB": ("422", "Liban"), "LTU": ("440", "Lituanie"),
+    "LUX": ("442", "Luxembourg"), "MAD": ("450", "Madagascar"), "MAR": ("504", "Maroc"), "MAS": ("458", "Malaisie"),
+    "MDA": ("498", "Moldavie"), "MEX": ("484", "Mexique"), "MKD": ("807", "Macédoine du Nord"),
+    "MON": ("492", "Monaco"), "NED": ("528", "Pays-Bas"), "NGR": ("566", "Nigeria"), "NOR": ("578", "Norvège"),
+    "NZL": ("554", "Nouvelle-Zélande"), "PAK": ("586", "Pakistan"), "PAR": ("600", "Paraguay"), "PER": ("604", "Pérou"),
+    "PHI": ("608", "Philippines"), "POL": ("616", "Pologne"), "POR": ("620", "Portugal"),
+    "PUR": ("630", "Porto Rico"), "QAT": ("634", "Qatar"), "ROU": ("642", "Roumanie"),
+    "RSA": ("710", "Afrique du Sud"), "RUS": ("643", "Russie"), "SEN": ("686", "Sénégal"), "SLO": ("705", "Slovénie"),
+    "SRB": ("688", "Serbie"), "SRI": ("144", "Sri Lanka"), "SUI": ("756", "Suisse"), "SVK": ("703", "Slovaquie"),
+    "SWE": ("752", "Suède"), "TGO": ("768", "Togo"), "TOG": ("768", "Togo"), "THA": ("764", "Thaïlande"),
+    "TPE": ("158", "Taïwan"), "TUN": ("788", "Tunisie"), "TUR": ("792", "Turquie"),
+    "UAE": ("784", "Émirats arabes unis"), "UKR": ("804", "Ukraine"), "URU": ("858", "Uruguay"),
+    "USA": ("840", "États-Unis"), "UZB": ("860", "Ouzbékistan"), "VEN": ("862", "Venezuela"),
+    "VIE": ("704", "Viêt Nam"), "YUG": ("688", "Serbie"), "ZIM": ("716", "Zimbabwe"),
+}
+
+
+def prepare_country_surface(atp_matches: pd.DataFrame) -> pd.DataFrame:
+    """country_surface.csv : pour chaque pays, matchs joués et gagnés par ses joueurs sur chaque surface.
+
+    Comptes bruts (on divise dans la vue). Les matchs entre deux joueurs du même pays sont retirés :
+    ils ajoutent une victoire et une défaite au pays et ne disent rien de lui face aux autres.
+    Codes CIO inconnus du tableau IOC_COUNTRY (ex. POC) : écartés.
+    """
+    m = atp_matches[atp_matches["w_ioc"] != atp_matches["l_ioc"]]
+    rows = pd.concat([
+        pd.DataFrame({"ioc": m["w_ioc"], "surface": m["surface"], "won": 1}),
+        pd.DataFrame({"ioc": m["l_ioc"], "surface": m["surface"], "won": 0})])
+    rows = rows[rows["ioc"].isin(IOC_COUNTRY.keys()) & rows["surface"].isin(["Hard", "Clay", "Grass"])]
+    rows["iso"] = rows["ioc"].map(lambda c: IOC_COUNTRY[c][0])          # LIB/LBN, TGO/TOG, YUG/SRB réunis
+    rows["country"] = rows["ioc"].map(lambda c: IOC_COUNTRY[c][1])
+    agg = rows.groupby(["iso", "country", "surface"])["won"].agg(["count", "sum"]).unstack("surface", fill_value=0)
+    out = pd.DataFrame({f"{s.lower()}_{k}": agg[(c, s)] for s in ["Clay", "Hard", "Grass"]
+                        for k, c in [("n", "count"), ("w", "sum")]}).reset_index()
+    return out.sort_values("iso")
+
+
+def prepare_year_top10() -> pd.DataFrame:
+    """year_top10.csv : les 10 premiers du dernier classement ATP publié chaque année (1991-2025).
+
+    Avec le pays du joueur (fichier atp_players), son code ISO pour la carte et son nom.
+    """
+    ranks = pd.concat((pd.read_csv(f) for f in sorted(SACKMANN.glob("atp_rankings_*.csv"))),
+                      ignore_index=True).drop_duplicates(["ranking_date", "player"])
+    ranks["year"] = ranks["ranking_date"] // 10000
+    ranks = ranks[ranks["year"].between(FIRST_YEAR, 2025)]
+    last = ranks.groupby("year")["ranking_date"].max()
+    top = ranks[ranks["ranking_date"].isin(last.values) & (ranks["rank"] <= 10)]
+    players = pd.read_csv(SACKMANN / "atp_players.csv", encoding_errors="replace", low_memory=False)
+    players["name"] = (players["name_first"].fillna("") + " " + players["name_last"].fillna("")).str.strip()
+    top = top.merge(players[["player_id", "name", "ioc"]], left_on="player", right_on="player_id", how="left")
+    top["iso"] = top["ioc"].map(lambda c: IOC_COUNTRY.get(c, ("", ""))[0])
+    top["ranking_date"] = pd.to_datetime(top["ranking_date"].astype(str), format="%Y%m%d").dt.strftime("%Y-%m-%d")
+    return top[["year", "rank", "player_id", "name", "ioc", "iso", "ranking_date"]].sort_values(["year", "rank"])
 
 
 PHOTOS = Path("web/img/players")
@@ -502,6 +578,8 @@ if __name__ == "__main__":
     # Tables ajoutées (section 4)
     save(prepare_charting_player_info(charting["charting_matches"]), "charting_player_info")
     save(prepare_player_rankings(pd.read_csv(OUT / "atp_matches.csv")), "player_rankings")
+    save(prepare_country_surface(pd.read_csv(OUT / "atp_matches.csv")), "country_surface")
+    save(prepare_year_top10(), "year_top10")
     try:   # seule étape qui a besoin d'internet
         save(prepare_player_photos(pd.read_csv(OUT / "atp_matches.csv")), "player_photos")
     except OSError as e:

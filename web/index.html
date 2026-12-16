@@ -8,12 +8,15 @@
   <link rel="stylesheet" href="css/joueur.css">
   <link rel="stylesheet" href="css/evolution.css">
   <link rel="stylesheet" href="css/service-retour.css">
+  <link rel="stylesheet" href="css/globe.css">
   <script src="d3.v7.min.js"></script>
   <script src="main.js"></script>
   <script src="js/services.js"></script>
   <script src="js/joueur.js"></script>
   <script src="js/evolution.js"></script>
   <script src="js/service-retour.js"></script>
+  <script src="topojson-client.min.js"></script>
+  <script src="js/globe.js"></script>
 </head>
 <body onload="createViz();">
   <header>
@@ -21,6 +24,7 @@
     <nav id="tabs">
       <button data-tab="services">Services</button>
       <button data-tab="view-joueur">Joueurs</button>
+      <button data-tab="view-globe">Carte</button>
       <button data-tab="view-evolution">Évolution du style de jeu</button>
       <button data-tab="view-sr">Service et retour</button>
     </nav>
@@ -74,6 +78,23 @@
       <div id="jo-rivals"></div>
     </div>
     <div id="jo-tooltip" class="tooltip" hidden></div>
+  </section>
+
+  <section class="tab" id="view-globe">
+    <h2>Où gagne-t-on sur terre battue ?</h2>
+    <div class="bar">
+      <label><input type="checkbox" id="gl-show" checked> Top 10 de fin d'année</label>
+      <input type="range" id="gl-year" step="1">
+      <span id="gl-year-label"></span>
+      <button type="button" id="gl-play">▶ Lecture</button>
+      <span class="right gl-zoom">
+        <button type="button" id="gl-zoom-out" aria-label="Dézoomer">−</button>
+        <button type="button" id="gl-zoom-in" aria-label="Zoomer">+</button>
+        <button type="button" id="gl-reset">Recentrer</button>
+      </span>
+    </div>
+    <div id="gl-map"></div>
+    <div id="gl-tooltip" class="tooltip" hidden></div>
   </section>
 
   <section class="tab" id="view-evolution">

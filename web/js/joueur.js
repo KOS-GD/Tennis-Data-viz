@@ -20,7 +20,8 @@
   //   pas dans les données, le total peut donc être un peu sous-estimé.
 
   const ctx = {
-    MIN_MATCHES: 200,
+    MIN_MATCHES: 200,          // groupe de référence du profil (bornes des axes, médiane)
+    MIN_SHOW: 50,              // on peut afficher tout joueur d'au moins 50 matchs (même seuil que les photos)
     MAX_PLAYERS: 3,
     DEFAULT_NAMES: ["Roger Federer", "Rafael Nadal"],
 
@@ -212,8 +213,11 @@
 
     ctx.players = players;
     ctx.pool = [...players.values()].filter(p => p.matches >= ctx.MIN_MATCHES);
-    ctx.byName = new Map(ctx.pool.map(p => [p.name, p]));
-    ctx.poolIds = new Set(ctx.pool.map(p => p.id));
+    // Joueurs qu'on peut afficher : plus large que le groupe de référence (un joueur récent, comme
+    // Jack Draper, 10e en 2025 avec 164 matchs, a sa fiche ; ses intervalles de confiance sont plus larges)
+    ctx.shown = [...players.values()].filter(p => p.matches >= ctx.MIN_SHOW);
+    ctx.byName = new Map(ctx.shown.map(p => [p.name, p]));
+    ctx.poolIds = new Set(ctx.shown.map(p => p.id));
 
     // Bornes de chaque axe du profil : du plus faible au meilleur du groupe (valeurs fiables seulement).
     ctx.dom = {};
@@ -262,7 +266,7 @@
 
   function initControls() {
     d3.select("#jo-list").selectAll("option")
-      .data(ctx.pool.slice().sort((a, b) => d3.ascending(a.name, b.name)))
+      .data(ctx.shown.slice().sort((a, b) => d3.ascending(a.name, b.name)))
       .join("option")
       .attr("value", d => d.name);
 
@@ -843,7 +847,7 @@
 
   function rivalTip(p, d) {
     const n = d.w + d.l, ci = wilson(d.w, n);
-    const action = !ctx.poolIds.has(d.id) ? `Moins de ${ctx.MIN_MATCHES} matchs : pas de fiche`
+    const action = !ctx.poolIds.has(d.id) ? `Moins de ${ctx.MIN_SHOW} matchs : pas de fiche`
       : state.selected.some(s => s.id === d.id) ? "Déjà dans la comparaison"
       : "Clic : l'ajouter à la comparaison";
     return `<b>${p.name} contre ${d.name}</b><br>${fmtInt(d.w)} V – ${fmtInt(d.l)} D en ${fmtInt(n)} match${n > 1 ? "s" : ""}
@@ -921,6 +925,14 @@
   }
 
   function hideTooltip() { d3.select("#jo-tooltip").attr("hidden", true); }
+
+  // Depuis un autre onglet (la carte) : ajouter un joueur à la sélection et ouvrir l'onglet Joueurs
+  window.addJoueur = id => {
+    if (!ctx.poolIds) return;
+    if (!ctx.poolIds.has(id)) { showTab("view-joueur"); message(`Moins de ${ctx.MIN_SHOW} matchs : pas de fiche.`); return; }
+    addPlayer(id);
+    showTab("view-joueur");
+  };
 
   window.initJoueur = initJoueur;
 })();

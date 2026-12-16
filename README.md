@@ -51,6 +51,10 @@ Le script vide `web/data/` puis y écrit tous les fichiers ci-dessous. On garde 
 | `slam_matches.csv` | un match de Grand Chelem suivi point par point, 2011-2024 | tournoi, surface, tour, court, noms et pays |
 | `charting_player_info.csv` | un match noté × joueur (`player` = `w` / `l`) | identifiant ATP, pays et classement ATP à la date du match, retrouvés par le nom dans l'archive ATP (98 % des joueurs) |
 | `player_photos.csv` | un joueur ayant au moins 50 matchs dans `atp_matches.csv` et une photo sur Wikimedia Commons | `player_id`, nom, `wikidata_id`, chemin de la photo (`img/players/<player_id>.jpg`), auteur, licence et page source de la photo |
+| `player_rankings.csv` | un joueur ayant au moins 50 matchs × un mois de sa carrière | meilleur classement ATP publié dans le mois (un mois sans publication garde le dernier classement des 6 mois précédents) |
+| `country_surface.csv` | un pays (code ISO numérique de la carte) | matchs joués et gagnés par ses joueurs sur terre battue, dur et gazon (`clay_n`, `clay_w`...), matchs entre joueurs du même pays retirés |
+| `year_top10.csv` | une année (1991-2025) × un rang du top 10 de fin d'année | joueur, pays (code CIO et code ISO de la carte), date du classement |
+| `countries-110m.json` | (fond de carte, pas produit par le script) | frontières des pays au 1:110 M, TopoJSON du paquet world-atlas 2.0.2 (Natural Earth) |
 | `slam_points.csv.gz` | un point | set, jeu, score, serveur, 1re ou 2e balle, vitesse (km/h), longueur d'échange, zone et profondeur du service, profondeur du retour, type du coup gagnant, et pour chaque joueur : ace, double faute, coup gagnant, faute directe ou provoquée, montée au filet, balle de break, distance parcourue |
 
 `charting_rally.csv` a une ligne par match, longueur d'échange (`row`) et serveur (`server` = `w`, `l` ou `all`), avec les stats des deux joueurs en colonnes `w_` et `l_`.
@@ -78,4 +82,4 @@ puis ouvrir http://localhost:8000. Toutes les vues sont des onglets de cette pag
 
 Photos des joueurs : Wikimedia Commons, auteur et licence de chacune dans `web/data/player_photos.csv`.
 
-Données de Jeff Sackmann / Tennis Abstract, licence [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Les fichiers de `web/data/` en sont dérivés et suivent la même licence. D3.js v7.9.0 (licence ISC). Vega 6.2.0, Vega-Lite 6.4.3 et vega-embed 7.1.0 (licence BSD-3-Clause).
+Données de Jeff Sackmann / Tennis Abstract, licence [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Les fichiers de `web/data/` en sont dérivés et suivent la même licence. D3.js v7.9.0 et topojson-client 3.1.0 (licence ISC). Fond de carte : world-atlas 2.0.2 (licence ISC), d'après Natural Earth (domaine public). Vega 6.2.0, Vega-Lite 6.4.3 et vega-embed 7.1.0 (licence BSD-3-Clause).
