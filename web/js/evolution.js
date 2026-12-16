@@ -246,7 +246,7 @@ function evHideTooltip() {
 // ---------------------------------------------------------------------------------------------
 // Deuxième vue de l'onglet : le service saison par saison, 1991–2025, pour chaque surface.
 // Deux affichages reliés par une transition en étapes, comme au TD 5 :
-//  - bandes de couleur : une case par saison, couleur = écart à la moyenne 1991–1995 de la même surface ;
+//  - bandes de couleur : une case par saison, couleur = écart à la moyenne 1991–2025 de la même surface ;
 //  - courbes : la valeur elle-même sur un axe commun, avec l'intervalle de confiance à 95 %.
 // Sous le graphique, une vue d'ensemble avec un brush choisit la période affichée (overview+detail, séances 5 et 6).
 // Données : data/atp_matches.csv
@@ -258,7 +258,7 @@ const evbCtx = {
   OV_H: 70,
   MARGIN: { left: 96, right: 104, top: 16, bottom: 28 },
   SEASONS: [1991, 2025],      // 2026 retirée : saison commencée, pas encore de gazon
-  REF: [1991, 1995],          // période de référence des bandes
+  REF: [1991, 2025],          // période de référence des bandes : toute la période (moyenne de la surface)
   SURFACES: ["Hard", "Clay", "Grass"],
   NAMES: { Hard: "Dur", Clay: "Terre battue", Grass: "Gazon" },
   // mêmes couleurs que l'onglet Services : la couleur suit la surface sur tout le site
@@ -269,6 +269,7 @@ const evbCtx = {
   BAND_GAP: 18,
   R: 3.5,                     // rayon des points en mode courbes
   MIN_MATCHES: 1,             // une saison sans aucun match (pas de valeur) reste vide
+  EXCLUDED: ["Grass|2020"],   // valeur aberrante (2 matchs sur gazon en 2020) : trou dans la courbe, case hachurée
   SCALE_MIN: 50,              // saisons prises en compte pour fixer les échelles
   INDICATORS: [
     { key: "gap", name: "Avance du vainqueur au service", unit: " pts",
@@ -336,10 +337,11 @@ function evbPrepare(matches) {
   ctx.INDICATORS.forEach(function (ind) {
     const cells = [];
     ctx.SURFACES.forEach(function (surface) {
-      // référence : les saisons 1991–1995 de la même surface, additionnées
+      // référence : toutes les saisons de la même surface, additionnées (moyenne pondérée par les points)
       const ref = empty();
       d3.range(ctx.REF[0], ctx.REF[1] + 1).forEach(function (season) {
         const s = sums.get(surface + "|" + season);
+        if (ctx.EXCLUDED.includes(surface + "|" + season)) return;   // pas dans la moyenne
         if (s) Object.keys(ref).forEach(k => { ref[k] += s[k]; });
       });
       const refValue = evbStat(ind.key, ref).v;
@@ -347,7 +349,9 @@ function evbPrepare(matches) {
         const s = sums.get(surface + "|" + season);
         if (!s) return;
         const st = evbStat(ind.key, s);
-        cells.push({ key: surface + "|" + season, surface: surface, season: season, n: s.n, low: s.n < ctx.MIN_MATCHES,
+        const out = ctx.EXCLUDED.includes(surface + "|" + season);
+        // une saison écartée est traitée comme une saison sans valeur (low), avec en plus out pour l'infobulle
+        cells.push({ key: surface + "|" + season, surface: surface, season: season, n: s.n, out: out, low: out || s.n < ctx.MIN_MATCHES,
                      v: st.v, lo: st.lo, hi: st.hi, diff: st.v - refValue });
       });
     });
@@ -613,7 +617,7 @@ function evbLegend() {
     .attr("x", (d, i) => i * w / 2).attr("y", 26)
     .attr("text-anchor", (d, i) => ["start", "middle", "end"][i]).text(d => fmt(d) + (d === 0 ? "" : " pts"));
   svg.append("text").attr("class", "evb-legend-text").attr("x", w + 8).attr("y", 11)
-    .text(`écart à ${ctx.REF[0]}–${ctx.REF[1]}`);
+    .text(`écart à la moyenne ${ctx.REF[0]}–${ctx.REF[1]}`);
   div.style("opacity", ctx.display === "bands" ? 1 : 0);
   div.classed("evb-bands-only", true);
 }
@@ -630,10 +634,9 @@ function evbNote() {
 function evbTooltip(d) {
   const ind = evbInd();
   const f = v => v.toFixed(1).replace(".", ",");
-  if (d.low) return `<b>${evbCtx.NAMES[d.surface]} · ${d.season}</b><br>${d.n} matchs seulement : pas de valeur affichée`;
-  return `<b>${evbCtx.NAMES[d.surface]} · ${d.season}</b><br>` +
-    `${ind.name} : ${f(d.v)}${ind.unit}<br>` +
-    `IC 95 % : ${f(d.lo)} – ${f(d.hi)}${ind.unit}<br>` +
-    `Écart à ${evbCtx.REF[0]}–${evbCtx.REF[1]} : ${d.diff > 0 ? "+" : ""}${f(d.diff)} pts<br>` +
-    `<span class="ev-muted">${d.n.toLocaleString("fr-FR")} matchs</span>`;
+  const head = `<b>${evbCtx.NAMES[d.surface]} · ${d.season}</b><br>`;
+  if (d.out) return head + "Valeur écartée";
+  if (d.low) return head + "Pas de valeur";
+  return head + `${f(d.v)}${ind.unit}<br>` +
+    `<span class="ev-muted">${d.diff > 0 ? "+" : ""}${f(d.diff)} pts / moyenne</span>`;
 }

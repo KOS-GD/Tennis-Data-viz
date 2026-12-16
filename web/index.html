@@ -15,9 +15,6 @@
   <script src="js/fiche.js"></script>
   <script src="js/joueur.js"></script>
   <script src="js/evolution.js"></script>
-  <script src="vega.min.js"></script>
-  <script src="vega-lite.min.js"></script>
-  <script src="vega-embed.min.js"></script>
   <script src="js/service-retour.js"></script>
 </head>
 <body onload="createViz();">
@@ -133,7 +130,9 @@
 
   <section class="tab" id="view-sr">
     <h2>Service et retour</h2>
+    <div class="sr-seg" id="sr-result"></div>
     <div id="sr-chart">Chargement…</div>
+    <div id="sr-tooltip" hidden></div>
   </section>
 
 </body>

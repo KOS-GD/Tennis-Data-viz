@@ -1,11 +1,37 @@
 /* Onglet « Service et retour » */
-#view-sr #sr-chart { min-height: 420px; }
-#view-sr #sr-chart .vega-embed { display: block; }
-#view-sr .sr-legend { margin: 6px 0 0; color: var(--muted); font-size: 12px; max-width: 1050px; }
-#view-sr .sr-legend p { margin: 0 0 3px; }
-/* infobulle de Vega, aux couleurs du thème */
-#vg-tooltip-element {
-  border: 1px solid var(--line) !important; border-radius: 2px !important;
-  background: var(--panel) !important; color: var(--text) !important;
-  font: 12px "Helvetica Neue", Helvetica, Arial, sans-serif !important;
+#view-sr #sr-chart { min-height: 420px; max-width: 1000px; }
+#view-sr #sr-chart svg { display: block; width: 100%; height: auto; }
+
+/* Bascule Vainqueurs / Perdants */
+#view-sr .sr-seg { display: inline-flex; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 2px; }
+#view-sr .sr-seg button {
+  padding: 4px 10px; border: none; border-right: 1px solid var(--line);
+  background: var(--bg); color: var(--muted); cursor: pointer;
+}
+#view-sr .sr-seg button:last-child { border-right: none; }
+#view-sr .sr-seg button.on { background: var(--chip); color: var(--text); font-weight: bold; }
+
+/* Axes et textes */
+#view-sr .sr-axis text { fill: var(--muted); font-size: 11px; }
+#view-sr .sr-axis .domain, #view-sr .sr-axis line { stroke: var(--line); }
+#view-sr .sr-xaxis text { fill: var(--text); font-size: 12px; }
+#view-sr .sr-label { fill: var(--muted); font-size: 12px; }
+#view-sr .sr-title { fill: var(--text); font-size: 13px; font-weight: bold; }
+#view-sr .sr-frame { fill: none; stroke: var(--line); }
+
+/* Diagonale « service + retour = 100 % » */
+#view-sr .sr-diag { stroke: var(--text); stroke-dasharray: 5 4; }
+#view-sr .sr-diag-label {
+  fill: var(--text); font-size: 11px;
+  stroke: #fff; stroke-width: 3; stroke-opacity: .85; paint-order: stroke;
+}
+
+/* Barres */
+#view-sr .sr-bar { cursor: pointer; font-size: 11px; }
+
+/* Infobulle */
+#view-sr #sr-tooltip {
+  position: fixed; z-index: 10; pointer-events: none; max-width: 260px;
+  padding: 7px 9px; border: 1px solid var(--line); border-radius: 2px;
+  background: var(--panel); font-size: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
 }
