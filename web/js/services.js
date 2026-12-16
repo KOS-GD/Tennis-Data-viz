@@ -9,7 +9,6 @@ const svCtx = {
   DEPTH: 8.5,            // profondeur de court dessinée sous le filet
   MARGIN: 1,             // bord autour du court
   GAP: 40,               // espace entre deux courts
-  N_BALLS: 120,          // balles par court
   DURATION: 900,
   SURFACES: ["Hard", "Clay", "Grass"],
   NAMES: { Hard: "Dur", Clay: "Terre battue", Grass: "Gazon" },
@@ -105,8 +104,6 @@ function svDrawCourts() {
     g.append("line").attr("x1", 0).attr("x2", w).attr("y1", top).attr("y2", top)
       .attr("stroke", "#222").attr("stroke-width", 4);
 
-    g.append("g").attr("class", "balls");
-
     // Pourcentage de chaque zone, sous le court
     g.selectAll("text.sv-pct").data(svCtx.ZONES).enter().append("text")
       .attr("class", "sv-pct").attr("text-anchor", "middle")
@@ -137,8 +134,6 @@ function svDrawLegend() {
 }
 
 function svUpdate(player) {
-  const zw = svCtx.S / 6 * svCtx.PX, zh = svCtx.SL * svCtx.PX, top = svCtx.MARGIN * svCtx.PX;
-
   svCtx.SURFACES.forEach(function (s) {
     const g = d3.select("#sv-" + s);
     const c = svCtx.counts[player + "|" + s];
@@ -151,33 +146,5 @@ function svUpdate(player) {
 
     // Pourcentages
     g.selectAll("text.sv-pct").text(z => (p ? d3.format(".0%")(p[z]) : "–"));
-
-    // Balles : N_BALLS par court, réparties entre les zones selon les services du joueur.
-    // Leur position dans la zone est tirée au hasard (les données ne donnent que la zone).
-    const balls = [];
-    if (c) {
-      const total = d3.sum(svCtx.ZONES, z => c[z]);
-      svCtx.ZONES.forEach(function (z, j) {
-        const n = Math.round(c[z] / total * svCtx.N_BALLS);
-        for (let k = 0; k < n; k++) {
-          balls.push({
-            x: svZoneX(j) + 5 + Math.random() * (zw - 10),
-            y: top + zh * (0.25 + 0.72 * Math.sqrt(Math.random())),
-          });
-        }
-      });
-    }
-
-    // Les balles déjà là glissent vers leur nouvelle place ; les nouvelles partent du filet.
-    g.select(".balls").selectAll("circle").data(balls)
-      .join(
-        enter => enter.append("circle")
-          .attr("cx", d => d.x).attr("cy", top).attr("r", 3.5)
-          .attr("fill", "#222").attr("fill-opacity", 0),
-        update => update,
-        exit => exit.transition().duration(svCtx.DURATION / 2).attr("fill-opacity", 0).remove()
-      )
-      .transition().duration(svCtx.DURATION).delay((d, i) => i * 4)
-      .attr("cx", d => d.x).attr("cy", d => d.y).attr("fill-opacity", 0.75);
   });
 }
