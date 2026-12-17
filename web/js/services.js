@@ -96,7 +96,7 @@ function svDraw() {
 
   d3.select("#sv-courts").selectAll("svg").data(svCtx.players, d => d.name)
     .join(
-      enter => enter.append("svg").attr("viewBox", `0 0 ${w} ${h + 88}`)
+      enter => enter.append("svg").attr("viewBox", `0 0 ${w} ${h + 74}`)
         .style("opacity", 0)
         .each(function () { svDrawCourt(d3.select(this), w, h); })
         .call(e => e.transition(t).style("opacity", 1)),
@@ -139,14 +139,11 @@ function svDrawCourt(svg, w, h) {
   g.selectAll("text.sv-pct").data(svCtx.ZONES).enter().append("text")
     .attr("class", "sv-pct").attr("text-anchor", "middle")
     .attr("x", (d, j) => svZoneX(j) + zw / 2).attr("y", h + 20);
-  // Nom de chaque zone, puis de chaque carré
-  g.selectAll("text.sv-zone").data(["large", "corps", "T", "T", "corps", "large"]).enter().append("text")
-    .attr("class", "sv-small").attr("text-anchor", "middle")
-    .attr("x", (d, j) => svZoneX(j) + zw / 2).attr("y", h + 36).text(d => d);
-  g.append("text").attr("class", "sv-box").attr("x", svZoneX(1.5)).attr("y", h + 56)
-    .attr("text-anchor", "middle").text("à gauche (avantage)");
-  g.append("text").attr("class", "sv-box").attr("x", svZoneX(4.5)).attr("y", h + 56)
-    .attr("text-anchor", "middle").text("à droite (égalité)");
+  // Nom de chaque carré
+  g.append("text").attr("class", "sv-box").attr("x", svZoneX(1.5)).attr("y", h + 40)
+    .attr("text-anchor", "middle").text("gauche");
+  g.append("text").attr("class", "sv-box").attr("x", svZoneX(4.5)).attr("y", h + 40)
+    .attr("text-anchor", "middle").text("droite");
 }
 
 function svUpdateCourt(svg, d, t) {

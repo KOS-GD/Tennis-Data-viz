@@ -59,7 +59,7 @@
     DOTS: { x0: 200, x1: 610, y0: 62, dy: 63 },
 
     // Frise de carrière, toute la largeur de l'onglet (y de début et de fin de chaque panneau)
-    TL: { W: 1160, H: 620, left: 56, right: 120, rank: [10, 150], titles: [176, 306], bars: [332, 590] },
+    TL: { W: 1160, H: 694, left: 56, right: 120, rank: [24, 160], titles: [214, 344], bars: [404, 664] },   // un axe des années sous chaque graphique
     GAP_MONTHS: 4,      // repli sans player_rankings.csv : plus de 4 mois sans match, la courbe s'interrompt
     LABEL_GAP: 12,      // écart minimal entre deux étiquettes de fin de courbe
 
@@ -112,7 +112,7 @@
       let resizeTimer;
       window.addEventListener("resize", () => {
         clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(() => { redrawProfile(); placeTitleKey(); }, 150);
+        resizeTimer = setTimeout(redrawProfile, 150);
       });
       initTimeline();
       ctx.DEFAULT_NAMES.map(n => ctx.byName.get(n)).filter(Boolean).forEach(p => addPlayer(p.id, false));
@@ -588,9 +588,12 @@
       refs: bkg.append("g").attr("class", "tl-refs"),
       yRank: bkg.append("g").attr("transform", `translate(${T.left},0)`),
       yTitles: bkg.append("g").attr("transform", `translate(${T.left},0)`),
-      xAxis: bkg.append("g").attr("transform", `translate(0,${T.bars[1] + 4})`),
+      // un axe des années sous chacun des trois graphiques
+      // même écart entre la fin de l'axe vertical et l'axe des années que sous les victoires / défaites (8)
+      xAxes: [[T.rank, 8], [T.titles, 8], [T.bars, 4]].map(([r, gap]) => bkg.append("g").attr("transform", `translate(0,${r[1] + gap})`)),
       rows: svg.append("g").attr("id", "jo-tl-bars"),
       ranks: svg.append("g").attr("id", "jo-tl-ranks"),
+      best: svg.append("g").attr("id", "jo-tl-best"),
       steps: svg.append("g").attr("id", "jo-tl-steps"),
       marks: svg.append("g").attr("id", "jo-tl-titles"),
       labels: svg.append("g").attr("id", "jo-tl-labels"),
@@ -607,24 +610,19 @@
         .text(label);
     });
 
-    // Légende des titres : la forme dit le niveau, la couleur reste celle du joueur
-    const key = d3.select("#jo-title-key");
-    const items = key.selectAll("span.k").data(ctx.LEVELS).join("span").attr("class", "k");
-    items.append("svg").attr("width", 12).attr("height", 12)
-      .append("path").attr("transform", "translate(6,6.5)").attr("fill", "#444")
-      .attr("d", d => d3.symbol(d.symbol, d.size)());
-    items.append("span").text(d => d.label);
-    placeTitleKey();
-  }
-
-  // Légende des titres : le premier symbole centré sur l'axe des ordonnées de la frise
-  function placeTitleKey() {
-    const svg = document.querySelector("#jo-timeline svg");
-    const div = document.getElementById("jo-timeline");
-    if (!svg || !div) return;
-    const r = svg.getBoundingClientRect();
-    const axisX = r.left - div.getBoundingClientRect().left + ctx.TL.left * (r.width / ctx.TL.W);
-    d3.select("#jo-title-key").style("margin-left", `${Math.max(0, Math.round(axisX - 6))}px`);   // symbole : 12 px de large
+    // Légendes sous leur graphique, premier symbole centré sur l'axe des ordonnées ;
+    // la forme dit ce qui est marqué, la couleur reste celle du joueur
+    const legend = (y, items) => {
+      const g = bkg.append("g").attr("transform", `translate(${T.left},${y})`);
+      let x = 0;
+      items.forEach(it => {
+        g.append("path").attr("transform", `translate(${x},0)`).attr("fill", "#444").attr("d", d3.symbol(it.symbol, it.size)());
+        const t = g.append("text").attr("class", "tl-keytxt").attr("x", x + 9).attr("dy", "0.35em").text(it.label);
+        x += 9 + t.node().getComputedTextLength() + 18;
+      });
+    };
+    legend(T.rank[1] + 34, [{ symbol: d3.symbolStar, size: 60, label: "Meilleur classement" }]);
+    legend(T.titles[1] + 34, ctx.LEVELS);
   }
 
   // Position horizontale d'une date pour un joueur : la date elle-même, ou son âge à cette date.
@@ -666,11 +664,12 @@
     const t1 = d3.transition("tl-axes").duration(D).ease(d3.easeExpInOut);
     if (ageMode) {
       const span = tl.xa.domain()[1] - tl.xa.domain()[0];
-      tl.xAxis.transition(t1).call(d3.axisBottom(tl.xa).ticks(span / (span > 25 ? 5 : span > 12 ? 2 : 1))
-        .tickFormat(a => `${a} ans`));
+      const axis = d3.axisBottom(tl.xa).ticks(span / (span > 25 ? 5 : span > 12 ? 2 : 1)).tickFormat(a => `${a} ans`);
+      tl.xAxes.forEach(g => g.transition(t1).call(axis));
     } else {
       const span = tl.x.domain()[1].getFullYear() - tl.x.domain()[0].getFullYear();
-      tl.xAxis.transition(t1).call(d3.axisBottom(tl.x).ticks(d3.timeYear.every(span > 25 ? 5 : span > 12 ? 2 : 1)));
+      const axis = d3.axisBottom(tl.x).ticks(d3.timeYear.every(span > 25 ? 5 : span > 12 ? 2 : 1));
+      tl.xAxes.forEach(g => g.transition(t1).call(axis));
     }
     const rankTicks = [1, 10, 100, 1000, 10000].filter(v => v <= bottom);
     tl.yRank.transition(t1).call(d3.axisLeft(tl.yR).tickValues(rankTicks).tickFormat(rankText));
@@ -692,6 +691,30 @@
     tl.ranks.selectAll("path").data(series.map(s => ({ ...s, path: rankLine(s.p)(s.ranks) })), d => d.id)
       .join("path").attr("class", "tl-line").attr("stroke", color)
       .call(setPath, D);
+
+    // Meilleur classement : une étoile la première fois qu'il est atteint, le rang écrit au-dessus
+    const bests = series.map(s => {
+      const known = s.ranks.filter(d => d.rank != null);
+      if (!known.length) return null;
+      const r = d3.min(known, d => d.rank);
+      return { ...s, best: known.find(d => d.rank === r) };
+    }).filter(Boolean);
+    const bestAt = d => `translate(${xOf(d.p, d.best.date)},${tl.yR(d.best.rank)})`;
+    const stars = tl.best.selectAll("g.tl-best").data(bests, d => d.id)
+      .join(enter => {
+        const g = enter.append("g").attr("class", "tl-best");
+        g.append("path").attr("d", d3.symbol(d3.symbolStar, 90)());
+        g.append("text").attr("class", "tl-best-lb").attr("y", -9);
+        return g;
+      });
+    stars.select("path").attr("fill", color);
+    stars.select("text").attr("fill", color).text(d => rankText(d.best.rank));
+    if (how === "move") {
+      stars.transition("tl-move").duration(D).ease(d3.easeExpInOut).attr("transform", bestAt);
+    } else {
+      stars.attr("transform", bestAt).attr("opacity", 0)
+        .transition("tl-best").delay(2 * D).duration(D / 2).attr("opacity", 1);
+    }
 
     // --- 2. Titres cumulés en escalier ------------------------------------------------
     const stepLine = p => d3.line().curve(d3.curveStepAfter).x(d => xOf(p, d.date)).y(d => tl.yT(d.n));
@@ -818,20 +841,15 @@
 
   function seasonTip(p, d) {
     const n = d.w + d.l;
-    const head = `<b>${p.name} · saison ${d.year}</b>`;
+    const head = `<b>${p.name} · ${d.year}</b>`;
     if (!n) return `${head}<br><span class="faint">aucun match</span>`;
-    const ci = wilson(d.w, n);
     return `${head}<br>${fmtInt(d.w)} victoires, ${fmtInt(d.l)} défaites
       <div class="big">${pct(d.w / n)}</div>
-      <span class="faint">de victoires · IC 95 % : ${pct(ci[0])} – ${pct(ci[1])}</span>`;
+      <span class="faint">de victoires</span>`;
   }
 
   function titleTip(d) {
-    const age = d.p.birth ? ` · ${Math.floor((d.date - d.p.birth) / YEAR_MS)} ans` : "";
-    return `<b>${d.p.name}</b><br>${d.name} ${d.season} · ${d.level}<br>
-      finale contre ${d.opp}${d.score ? ` (${d.score})` : ""}<br>
-      <span class="faint">${fmtDate(d.date)}${age}${d.rank ? ` · classé ${rankText(d.rank)}` : ""}
-      · ${d.n}e titre</span>`;
+    return `<b>${d.name}</b><br>${d.season}`;
   }
 
   // ---------------------------------------------------------------------------
@@ -881,9 +899,6 @@
             return g;
           })
           .classed("link", d => ctx.poolIds.has(d.id))
-          .on("pointerenter", (e, d) => showTip(e, rivalTip(s.p, d)))
-          .on("pointermove", moveTooltip)
-          .on("pointerleave", hideTooltip)
           .on("click", (e, d) => { if (ctx.poolIds.has(d.id)) addPlayer(d.id); });
 
         // Face-à-face : un adversaire sélectionné est écrit dans sa couleur
@@ -897,16 +912,6 @@
         rows.select(".lo").text(d => d.l).transition(t).attr("x", d => R.mid - x(d.l) - 3);
         rows.select(".hi").text(d => d.w).transition(t).attr("x", d => R.mid + x(d.w) + 3);
       });
-  }
-
-  function rivalTip(p, d) {
-    const n = d.w + d.l, ci = wilson(d.w, n);
-    const action = !ctx.poolIds.has(d.id) ? `Moins de ${ctx.MIN_SHOW} matchs : pas de fiche`
-      : state.selected.some(s => s.id === d.id) ? "Déjà dans la comparaison"
-      : "Clic : l'ajouter à la comparaison";
-    return `<b>${p.name} contre ${d.name}</b><br>${fmtInt(d.w)} V – ${fmtInt(d.l)} D en ${fmtInt(n)} match${n > 1 ? "s" : ""}
-      <div class="big">${pct(d.w / n)}</div>
-      <span class="faint">de victoires · IC 95 % : ${pct(ci[0])} – ${pct(ci[1])}<br>${action}</span>`;
   }
 
   // ---------------------------------------------------------------------------

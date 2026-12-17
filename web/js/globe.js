@@ -348,14 +348,15 @@ function glPlacePlayers(animate) {
 
 function glDrawLegend() {
   const ctx = glCtx;
-  const H = 150, W = 14, x0 = 24, y0 = 96;   // sous les boutons de zoom
-  const g = d3.select("#gl-map svg").append("g").attr("id", "gl-legend").attr("transform", `translate(${x0},${y0})`);
+  const H = 150, W = 14, x0 = 24, y0 = 74, K = 1.4;   // sous les boutons de zoom ; K : légende agrandie
+  const g = d3.select("#gl-map svg").append("g").attr("id", "gl-legend").attr("transform", `translate(${x0},${y0}) scale(${K})`);
   // fond blanc : quand on zoome, le globe passe sous la légende
   g.append("rect").attr("class", "gl-legend-bg").attr("x", -14).attr("y", -96).attr("width", 240).attr("height", H + 160);   // jusque sous les boutons de zoom
   g.append("text").attr("class", "gl-legend-title").attr("y", -16).text("Surface préférentielle");
   const scale = d3.scaleLinear().domain([ctx.MAX_DIFF, -ctx.MAX_DIFF]).range([0, H]);
   g.selectAll("line").data(d3.range(0, H + 1)).enter().append("line")
     .attr("x1", 0).attr("x2", W).attr("y1", d => d).attr("y2", d => d)
+    .attr("stroke-width", 1.5)   // un peu plus d'un pixel : pas de rayures une fois la légende agrandie
     .attr("stroke", d => ctx.color(scale.invert(d)));
   g.append("g").attr("transform", `translate(${W},0)`)
     .call(d3.axisRight(scale).tickValues([-ctx.MAX_DIFF, -6, 0, 6, ctx.MAX_DIFF])

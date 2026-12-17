@@ -113,8 +113,9 @@
 #view-joueur .tl-win, #view-joueur .tl-loss, #view-joueur .tl-title { cursor: help; }
 #view-joueur .tl-end { font-weight: bold; }
 #view-joueur .tl-rowname { font-weight: bold; }
-#view-joueur .tl-key { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 4px; color: #888; font: 10px sans-serif; }
-#view-joueur .tl-key svg { vertical-align: -2px; margin-right: 3px; }
+/* légendes de la frise, chacune sous son graphique */
+#view-joueur .tl-keytxt { fill: #888; font: 10px sans-serif; }
+#view-joueur .tl-best-lb { font: bold 10px sans-serif; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
 
 /* Adversaires (drawRivals) : un diagramme papillon par joueur, côte à côte */
 #view-joueur #jo-rivals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }

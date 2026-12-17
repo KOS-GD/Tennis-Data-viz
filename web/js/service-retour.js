@@ -15,7 +15,7 @@ const srCtx = {
   BAR_H: 32,              // épaisseur d'une barre
   BAR_STEP: 55,           // une ligne par surface : les trois barres en haut, sur la moitié de la hauteur de l'histogramme
   BARS_X: 190,            // décalage des barres, à droite de l'histogramme et de sa légende
-  BARS_W: 110,            // longueur maximale d'une barre (100 %)
+  BARS_W: 220,            // longueur maximale d'une barre (100 %)
   MARGIN: { left: 80, top: 34, bottom: 46 },
   DURATION: 600,
   SURFACES: ["Hard", "Clay", "Grass"],   // moquette laissée de côté, comme dans les autres onglets

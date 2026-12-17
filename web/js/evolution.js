@@ -202,10 +202,11 @@ function evUpdate(animate) {
     })
     .attr("transform", d => `translate(${ctx.x(d.decade) + ctx.bw / 2},0)`)
     .style("display", d => (d.box ? null : "none"))
-    .on("mouseenter", (event, d) => evShowTooltip(event,
-      `<b>Années ${d.decade}</b> · ${ctx.NAMES[ctx.surface].toLowerCase()}<br>` +
-      `Médiane ${d.box.q2.toFixed(1)} %<br>Quartiles ${d.box.q1.toFixed(1)} – ${d.box.q3.toFixed(1)} %` +
-      `<br><span class="ev-muted">${d.n} joueurs-matchs</span>`))
+    // survol de la boîte : médiane et quartiles seulement
+    .on("mouseenter", (event, d) => {
+      const f = v => v.toFixed(1).replace(".", ",");
+      evShowTooltip(event, `Médiane ${f(d.box.q2)} %<br>Quartiles ${f(d.box.q1)} – ${f(d.box.q3)} %`);
+    })
     .on("mousemove", evMoveTooltip).on("mouseleave", evHideTooltip);
   box.select(".ev-whisker").transition(t)
     .attr("y1", d => ctx.y(b(d).lo)).attr("y2", d => ctx.y(Math.min(b(d).hi, ctx.Y_MAX)));
@@ -219,12 +220,7 @@ function evUpdate(animate) {
     .join(enter => enter.append("circle").attr("r", 0).call(e => e.transition(t).attr("r", 3.4)))
     .attr("class", "ev-chosen")
     .attr("cx", cx).attr("cy", cy)
-    .attr("fill", d => ctx.color.get(d.name))
-    .on("mouseenter", (event, d) => evShowTooltip(event,
-      `<b>${d.name}</b> · ${d.year}, ${ctx.NAMES[d.surface].toLowerCase()}<br>` +
-      `${d.pct.toFixed(1)} % des points au filet<br>` +
-      `<span class="ev-muted">${d.net} points au filet sur ${d.points}</span>`))
-    .on("mousemove", evMoveTooltip).on("mouseleave", evHideTooltip);
+    .attr("fill", d => ctx.color.get(d.name));
 
 
   // Boutons des joueurs : pastille colorée seulement si le joueur est choisi
