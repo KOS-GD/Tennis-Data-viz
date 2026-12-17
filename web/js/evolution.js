@@ -1,23 +1,15 @@
-// Onglet « Évolution du style de jeu », deux vues :
-// 1. la part des points joués au filet, décennie par décennie (ci-dessous) ;
-// 2. le service saison par saison, en bandes de couleur ou en courbes (bas du fichier).
-// Un point = un joueur dans un match noté ; violon + boîte à moustaches + points dispersés (TD 4).
-// Données : data/charting_net_points.csv, data/charting_overview.csv et data/charting_matches.csv
-
 const evCtx = {
   W: 1100,
   H: 470,
   MARGIN: { left: 56, right: 16, top: 12, bottom: 50 },
   DECADES: [1970, 1980, 1990, 2000, 2010, 2020],
-  Y_MAX: 80,              // en %, les rares valeurs au-dessus sont posées sur le bord
-  MIN_POINTS: 40,         // matchs trop courts écartés
-  MIN_VIOLIN: 2,          // il faut au moins 2 matchs pour tracer un violon
+  Y_MAX: 80,
+  MIN_POINTS: 40,
+  MIN_VIOLIN: 2,
   MAX_SELECTED: 3,
   DURATION: 700,
   SURFACES: ["All", "Hard", "Clay", "Grass"],
   NAMES: { All: "Toutes", Hard: "Dur", Clay: "Terre battue", Grass: "Gazon" },
-  // Joueurs proposés, rangés par époque, chacun avec une couleur fixe
-  // (palette catégorielle vérifiée pour le daltonisme : la couleur suit le joueur, pas son rang)
   PLAYERS: [
     { name: "Ivan Lendl", color: "#e34948" },
     { name: "Stefan Edberg", color: "#2a78d6" },
@@ -33,7 +25,7 @@ const evCtx = {
 };
 
 function initEvolution() {
-  evbInit();       // deuxième vue, placée sous la première : le service saison par saison (bas du fichier)
+  evbInit();
   Promise.all([
     d3.csv("data/charting_net_points.csv", d3.autoType),
     d3.csv("data/charting_overview.csv", d3.autoType),
@@ -48,15 +40,14 @@ function initEvolution() {
   });
 }
 
-// Une ligne par joueur et par match : part des points joués au filet.
 function evPrepare(net, overview, matches) {
   const byId = {};
   matches.forEach(m => { byId[m.match_id] = m; });
-  const points = {};   // clé "match_id|w" ou "match_id|l" -> points joués
+  const points = {};
   overview.filter(d => d.row === "Total").forEach(function (d) {
     points[d.match_id + "|" + d.player] = d.serve_pts + d.return_pts;
   });
-  const random = d3.randomLcg(7);   // dispersion fixe : les points ne bougent pas quand on filtre
+  const random = d3.randomLcg(7);
   evCtx.rows = [];
   net.filter(d => d.row === "NetPoints").forEach(function (d) {
     const m = byId[d.match_id];
@@ -80,8 +71,6 @@ function evPrepare(net, overview, matches) {
 }
 
 function evDrawControls() {
-  // Filtre surface (requête dynamique, séance 3)
-  // même curseur que les zones de service de l'onglet Joueurs (services.js), dans le même ordre
   const order = ["Grass", "Hard", "Clay", "All"];
   const setSurface = function (d) {
     evCtx.surface = d;
@@ -97,7 +86,6 @@ function evDrawControls() {
     .text(d => evCtx.NAMES[d])
     .classed("on", d => d === evCtx.surface)
     .on("click", (event, d) => setSurface(d));
-  // Joueurs mis en avant : 3 au plus, le plus ancien choisi sort quand on en ajoute un 4e
   d3.select("#ev-players").selectAll("button").data(evCtx.PLAYERS).enter().append("button")
     .html(d => `<span class="ev-dot"></span>${d.name}`)
     .on("click", function (event, d) {
@@ -115,7 +103,6 @@ function evDrawAxes() {
   evCtx.x = d3.scaleBand().domain(evCtx.DECADES).range([0, evCtx.iw]).paddingInner(0.18).paddingOuter(0.06);
   evCtx.y = d3.scaleLinear().domain([0, evCtx.Y_MAX]).range([evCtx.ih, 0]);
   evCtx.bw = evCtx.x.bandwidth();
-
   const svg = d3.select("#ev-chart").append("svg").attr("viewBox", `0 0 ${evCtx.W} ${evCtx.H}`);
   const g = svg.append("g").attr("transform", `translate(${m.left},${m.top})`);
   g.append("g").attr("class", "ev-grid")
@@ -127,7 +114,6 @@ function evDrawAxes() {
   g.append("text").attr("class", "ev-label").attr("transform", "rotate(-90)")
     .attr("x", -evCtx.ih / 2).attr("y", -42).attr("text-anchor", "middle")
     .text("Part des points joués au filet");
-
   evCtx.gViolin = g.append("g");
   evCtx.gDots = g.append("g");
   evCtx.gBox = g.append("g");
@@ -135,14 +121,12 @@ function evDrawAxes() {
   evCtx.gCount = g.append("g");
 }
 
-// Densité par noyau d'Epanechnikov (TD 4)
 function evKde(values) {
   const bw = 4;
   const K = u => (Math.abs(u /= bw) <= 1 ? 0.75 * (1 - u * u) / bw : 0);
   return d3.range(0, evCtx.Y_MAX + 0.5, 1).map(t => [t, d3.mean(values, v => K(t - v))]);
 }
 
-// Chaque violon à sa propre largeur maximale : on compare des formes, l'effectif est écrit dessous
 function evViolinPath(dens) {
   const w = d3.scaleLinear().domain([0, d3.max(dens, d => d[1])]).range([0, evCtx.bw / 2]);
   return d3.area().curve(d3.curveBasis)
@@ -177,19 +161,13 @@ function evUpdate(animate) {
   const cx = d => ctx.x(d.decade) + ctx.bw / 2 + d.jitter * ctx.bw * 0.82;
   const cy = d => ctx.y(Math.min(d.pct, ctx.Y_MAX));
   const isSelected = d => ctx.selected.includes(d.name);
-
-  // Violons
   ctx.gViolin.selectAll("path").data(stats, d => d.decade).join("path")
     .attr("class", "ev-violin")
     .attr("transform", d => `translate(${ctx.x(d.decade) + ctx.bw / 2},0)`)
     .transition(t).attr("d", d => (d.dens ? evViolinPath(d.dens) : null));
-
-  // Tous les matchs, en gris
   ctx.gDots.selectAll("circle").data(rows.filter(d => !isSelected(d)), d => d.id)
     .join("circle").attr("class", "ev-point").attr("r", 1.6)
     .attr("cx", cx).attr("cy", cy);
-
-  // Boîtes à moustaches
   const half = ctx.bw * 0.065;
   const b = d => d.box || { q1: 0, q2: 0, q3: 0, lo: 0, hi: 0 };
   const box = ctx.gBox.selectAll("g").data(stats, d => d.decade)
@@ -202,7 +180,6 @@ function evUpdate(animate) {
     })
     .attr("transform", d => `translate(${ctx.x(d.decade) + ctx.bw / 2},0)`)
     .style("display", d => (d.box ? null : "none"))
-    // survol de la boîte : médiane et quartiles seulement
     .on("mouseenter", (event, d) => {
       const f = v => v.toFixed(1).replace(".", ",");
       evShowTooltip(event, `Médiane ${f(d.box.q2)} %<br>Quartiles ${f(d.box.q1)} – ${f(d.box.q3)} %`);
@@ -214,16 +191,11 @@ function evUpdate(animate) {
     .attr("y", d => ctx.y(b(d).q3)).attr("height", d => ctx.y(b(d).q1) - ctx.y(b(d).q3));
   box.select(".ev-median").transition(t)
     .attr("y1", d => ctx.y(b(d).q2)).attr("y2", d => ctx.y(b(d).q2));
-
-  // Joueurs choisis, en couleur, au-dessus de tout
   ctx.gSelected.selectAll("circle").data(rows.filter(isSelected), d => d.id)
     .join(enter => enter.append("circle").attr("r", 0).call(e => e.transition(t).attr("r", 3.4)))
     .attr("class", "ev-chosen")
     .attr("cx", cx).attr("cy", cy)
     .attr("fill", d => ctx.color.get(d.name));
-
-
-  // Boutons des joueurs : pastille colorée seulement si le joueur est choisi
   d3.selectAll("#ev-players button").classed("on", d => ctx.selected.includes(d.name))
     .select(".ev-dot").style("background", d => (ctx.selected.includes(d.name) ? ctx.color.get(d.name) : null));
 }
@@ -242,34 +214,23 @@ function evHideTooltip() {
   d3.select("#ev-tooltip").attr("hidden", true);
 }
 
-// ---------------------------------------------------------------------------------------------
-// Deuxième vue de l'onglet : le service saison par saison, 1991–2025, pour chaque surface.
-// Deux affichages reliés par une transition en étapes, comme au TD 5 :
-//  - bandes de couleur : une case par saison, couleur = écart à la moyenne 1991–2025 de la même surface ;
-//  - courbes : la valeur elle-même sur un axe commun, avec l'intervalle de confiance à 95 %.
-// Sous le graphique, une vue d'ensemble avec un brush choisit la période affichée (overview+detail, séances 5 et 6).
-// Données : data/atp_matches.csv
-// ---------------------------------------------------------------------------------------------
-
 const evbCtx = {
   W: 1100,
   H: 330,
   OV_H: 160,
   MARGIN: { left: 96, right: 104, top: 16, bottom: 28 },
-  SEASONS: [1991, 2025],      // 2026 retirée : saison commencée, pas encore de gazon
-  REF: [1991, 2025],          // période de référence des bandes : toute la période (moyenne de la surface)
+  SEASONS: [1991, 2025],
+  REF: [1991, 2025],
   SURFACES: ["Hard", "Clay", "Grass"],
   NAMES: { Hard: "Dur", Clay: "Terre battue", Grass: "Gazon" },
-  // mêmes couleurs que l'onglet Services : la couleur suit la surface sur tout le site
   COLORS: { Hard: "#5d7594", Clay: "#b5785c", Grass: "#6f8f63" },
-  // échelle divergente de l'onglet Services : bleu = moins, neutre = pareil, rouge = plus (séance 2, TD 5)
   DIVERGING: ["#4a78b0", "#f2efe8", "#c0473c"],
   BAND_H: 64,
   BAND_GAP: 18,
-  R: 3.5,                     // rayon des points en mode courbes
-  MIN_MATCHES: 1,             // une saison sans aucun match (pas de valeur) reste vide
-  EXCLUDED: ["Grass|2020"],   // valeur aberrante (2 matchs sur gazon en 2020) : trou dans la courbe, case hachurée
-  SCALE_MIN: 50,              // saisons prises en compte pour fixer les échelles
+  R: 3.5,
+  MIN_MATCHES: 1,
+  EXCLUDED: ["Grass|2020"],
+  SCALE_MIN: 50,
   INDICATORS: [
     { key: "gap", name: "Écart vainqueur − perdant au service", unit: " %",
       desc: "% de points gagnés au service par le vainqueur, moins le même % pour le perdant." },
@@ -281,10 +242,9 @@ const evbCtx = {
   indicator: "gap",
   display: "bands",
   loaded: false,
-  busy: false,               // pas de nouveau clic pendant une transition en étapes
+  busy: false,
 };
 
-// Deuxième vue de l'onglet, sous le filet par décennie : le service saison par saison
 function evbInit() {
   evbCtx.loaded = true;
   d3.csv("data/atp_matches.csv").then(function (matches) {
@@ -296,13 +256,12 @@ function evbInit() {
   });
 }
 
-// Comptes bruts additionnés par surface et par saison, puis divisés (on additionne avant de diviser)
 function evbPrepare(matches) {
   const ctx = evbCtx;
   const sums = new Map();
   const empty = () => ({ n: 0, wsv: 0, wwon: 0, lsv: 0, lwon: 0, ace: 0 });
   matches.forEach(function (m) {
-    const season = +m.tourney_id.slice(0, 4);   // saison lue avant toute conversion (voir le README)
+    const season = +m.tourney_id.slice(0, 4);
     if (season < ctx.SEASONS[0] || season > ctx.SEASONS[1] || !ctx.SURFACES.includes(m.surface)) return;
     if (!(+m.w_svpt > 0 && +m.l_svpt > 0)) return;
     const key = m.surface + "|" + season;
@@ -313,17 +272,15 @@ function evbPrepare(matches) {
     s.lsv += +m.l_svpt; s.lwon += +m.l_1st_won + +m.l_2nd_won;
     s.ace += +m.w_ace + +m.l_ace;
   });
-
   ctx.seasons = d3.range(ctx.SEASONS[0], ctx.SEASONS[1] + 1);
   ctx.cells = {};
   ctx.INDICATORS.forEach(function (ind) {
     const cells = [];
     ctx.SURFACES.forEach(function (surface) {
-      // référence : toutes les saisons de la même surface, additionnées (moyenne pondérée par les points)
       const ref = empty();
       d3.range(ctx.REF[0], ctx.REF[1] + 1).forEach(function (season) {
         const s = sums.get(surface + "|" + season);
-        if (ctx.EXCLUDED.includes(surface + "|" + season)) return;   // pas dans la moyenne
+        if (ctx.EXCLUDED.includes(surface + "|" + season)) return;
         if (s) Object.keys(ref).forEach(k => { ref[k] += s[k]; });
       });
       const refValue = evbStat(ind.key, ref).v;
@@ -332,7 +289,6 @@ function evbPrepare(matches) {
         if (!s) return;
         const st = evbStat(ind.key, s);
         const out = ctx.EXCLUDED.includes(surface + "|" + season);
-        // une saison écartée est traitée comme une saison sans valeur (low), avec en plus out pour l'infobulle
         cells.push({ key: surface + "|" + season, surface: surface, season: season, n: s.n, out: out, low: out || s.n < ctx.MIN_MATCHES,
                      v: st.v, lo: st.lo, hi: st.hi, diff: st.v - refValue });
       });
@@ -341,8 +297,6 @@ function evbPrepare(matches) {
   });
 }
 
-// Valeur et intervalle de confiance à 95 %, en points de %.
-// Les intervalles supposent les points indépendants : ils sont un peu trop étroits (limite notée dans le rapport).
 function evbStat(key, s) {
   const z = 1.96;
   if (key === "gap") {
@@ -353,7 +307,6 @@ function evbStat(key, s) {
   const k = key === "serve" ? s.wwon + s.lwon : s.ace;
   const n = s.wsv + s.lsv;
   const p = k / n;
-  // intervalle de Wilson
   const c = (p + z * z / (2 * n)) / (1 + z * z / n);
   const h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n);
   return { v: 100 * p, lo: 100 * (c - h), hi: 100 * (c + h) };
@@ -361,7 +314,6 @@ function evbStat(key, s) {
 
 function evbDrawControls() {
   const ctx = evbCtx;
-  // mesure : boutons accolés, comme la bascule Bandes / Courbes
   d3.select("#evb-indicator").selectAll("button").data(ctx.INDICATORS).enter().append("button")
     .text(d => d.name)
     .classed("on", d => d.key === ctx.indicator)
@@ -397,9 +349,7 @@ function evbDrawChart() {
   evbSetX();
   const bandsTop = (ctx.ih - 3 * ctx.BAND_H - 2 * ctx.BAND_GAP) / 2;
   ctx.bandY = s => bandsTop + ctx.SURFACES.indexOf(s) * (ctx.BAND_H + ctx.BAND_GAP);
-
   const svg = d3.select("#evb-chart").append("svg").attr("viewBox", `0 0 ${ctx.W} ${ctx.H}`);
-  // hachures pour les cases avec trop peu de matchs : une absence ne doit pas passer pour une valeur
   svg.append("pattern").attr("id", "evb-hatch").attr("width", 6).attr("height", 6)
     .attr("patternUnits", "userSpaceOnUse").attr("patternTransform", "rotate(45)")
     .call(p => p.append("rect").attr("width", 6).attr("height", 6).attr("fill", "#ffffff"))
@@ -407,22 +357,17 @@ function evbDrawChart() {
   svg.append("clipPath").attr("id", "evb-clip").append("rect")
     .attr("x", 0).attr("y", -ctx.R - 1).attr("width", ctx.iw).attr("height", ctx.ih + 2 * ctx.R + 2);
   const g = svg.append("g").attr("transform", `translate(${m.left},${m.top})`);
-
-  // calque de fond : axe des y et grille, visibles seulement en mode courbes
   ctx.gY = g.append("g").attr("class", "evb-curves-only").attr("opacity", 0);
   ctx.gGrid = ctx.gY.append("g").attr("class", "ev-grid");
   ctx.gYAxis = ctx.gY.append("g").attr("class", "ev-axis");
   ctx.yLabel = ctx.gY.append("text").attr("class", "ev-label").attr("transform", "rotate(-90)")
     .attr("x", -ctx.ih / 2).attr("y", -48).attr("text-anchor", "middle");
   ctx.gXAxis = g.append("g").attr("class", "ev-axis evb-xaxis").attr("transform", `translate(0,${ctx.ih + 4})`);
-
   const plot = g.append("g").attr("clip-path", "url(#evb-clip)");
   ctx.gCI = plot.append("g").attr("class", "evb-curves-only").attr("opacity", 0);
   ctx.gLines = plot.append("g").attr("class", "evb-curves-only").attr("opacity", 0);
   ctx.gMarks = plot.append("g");
   ctx.gEnd = g.append("g").attr("class", "evb-curves-only").attr("opacity", 0);
-
-  // libellés des bandes, à gauche (étiquetage direct plutôt qu'une légende, séance 4)
   ctx.gBandLabels = g.append("g").attr("class", "evb-bands-only");
   ctx.gBandLabels.selectAll("text").data(ctx.SURFACES).enter().append("text")
     .attr("class", "evb-bandlabel")
@@ -430,7 +375,6 @@ function evbDrawChart() {
     .attr("text-anchor", "end").text(s => ctx.NAMES[s]);
 }
 
-// Domaine des x : la période choisie, une demi-saison de marge de chaque côté
 function evbSetX() {
   evbCtx.x.domain([evbCtx.period[0] - 0.5, evbCtx.period[1] + 0.5]);
 }
@@ -448,12 +392,9 @@ function evbDrawOverview() {
     .call(d3.axisBottom(ctx.ox).tickValues(d3.range(1995, 2026, 5)).tickFormat(d3.format("d")).tickSize(3));
   g.append("text").attr("class", "ev-label").attr("x", -10).attr("y", (ctx.OV_H - 18) / 2).attr("dy", "0.35em")
     .attr("text-anchor", "end").text("Période");
-
-  // brush : choisit la période affichée au-dessus ; arrondi à des saisons entières, 5 saisons au moins.
-  // Sans sélection, toute la période est affichée.
   ctx.brush = d3.brushX().extent([[0, 0], [ctx.iw, ctx.OV_H - 18]])
     .on("end", function (event) {
-      if (!event.sourceEvent) return;            // déplacement fait par le code : rien à faire
+      if (!event.sourceEvent) return;
       let p = ctx.SEASONS.slice();
       const brushG = d3.select(this);
       if (event.selection) {
@@ -470,7 +411,6 @@ function evbDrawOverview() {
   ctx.gBrush = g.append("g").attr("class", "evb-brush").call(ctx.brush);
 }
 
-// Position d'une case en mode bandes, ou d'un point en mode courbes
 function evbBandAttrs(sel) {
   const ctx = evbCtx;
   sel.attr("x", d => ctx.x(d.season - 0.5)).attr("width", d => ctx.x(d.season + 0.5) - ctx.x(d.season - 0.5))
@@ -489,38 +429,30 @@ function evbInd() {
   return evbCtx.INDICATORS.find(i => i.key === evbCtx.indicator);
 }
 
-// Changement de mesure (ou premier dessin) : échelles, marques, légende
 function evbUpdate(animate) {
   const ctx = evbCtx;
   const ind = evbInd();
   const cells = ctx.cells[ind.key];
-  // Échelles calculées sur les saisons d'au moins SCALE_MIN matchs (gazon 2020 n'en a que 2) ;
-  // les autres sont dessinées normalement, ramenées au bord si elles dépassent.
   const ok = cells.filter(d => d.n >= ctx.SCALE_MIN);
   ctx.y.domain([d3.min(ok, d => d.lo), d3.max(ok, d => d.hi)]).nice().clamp(true);
   ctx.color.clamp(true);
   const maxDiff = d3.max(ok, d => Math.abs(d.diff));
   ctx.maxDiff = Math.ceil(maxDiff * 2) / 2;
   ctx.color.domain([-ctx.maxDiff, 0, ctx.maxDiff]);
-
   ctx.gMarks.selectAll("rect").data(cells, d => d.key)
     .join("rect").attr("class", "evb-mark")
     .on("mouseenter", (event, d) => evShowTooltip(event, evbTooltip(d)))
     .on("mousemove", evMoveTooltip).on("mouseleave", evHideTooltip);
   ctx.yLabel.text(ind.name + " (%)");
-
-  // vue d'ensemble : la mesure choisie, une ligne par surface
   ctx.oy.domain(ctx.y.domain());
   ctx.gOvLines.selectAll("path").data(ctx.SURFACES).join("path")
     .attr("class", "evb-ov-line").attr("stroke", s => ctx.COLORS[s])
     .attr("d", s => d3.line().defined(d => !d.low).x(d => ctx.ox(d.season)).y(d => ctx.oy(d.v))(cells.filter(d => d.surface === s)));
-
   evbLegend();
   evbNote();
   evbLayout(d3.transition().duration(animate ? 700 : 0).ease(d3.easeExpInOut));
 }
 
-// Tout replacer pour l'affichage en cours (après un changement de mesure ou de période)
 function evbLayout(t) {
   const ctx = evbCtx;
   const cells = ctx.cells[ctx.indicator];
@@ -531,7 +463,6 @@ function evbLayout(t) {
   evbDrawCurves(t);
 }
 
-// Courbes, intervalles de confiance, axe des y et étiquettes de fin (dessinés même cachés, pour la transition)
 function evbDrawCurves(t) {
   const ctx = evbCtx;
   const ind = evbInd();
@@ -539,7 +470,6 @@ function evbDrawCurves(t) {
   const bySurface = ctx.SURFACES.map(s => ({ surface: s, values: cells.filter(d => d.surface === s) }));
   const line = d3.line().defined(d => !d.low).x(d => ctx.x(d.season)).y(d => ctx.y(d.v));
   const area = d3.area().defined(d => !d.low).x(d => ctx.x(d.season)).y0(d => ctx.y(d.lo)).y1(d => ctx.y(d.hi));
-
   ctx.gGrid.transition(t).call(d3.axisLeft(ctx.y).ticks(6).tickSize(-ctx.iw).tickFormat(""));
   ctx.gYAxis.transition(t).call(d3.axisLeft(ctx.y).ticks(6).tickFormat(d => String(d).replace(".", ",") + ind.unit));
   ctx.gCI.selectAll("path").data(bySurface, d => d.surface).join("path")
@@ -548,8 +478,6 @@ function evbDrawCurves(t) {
   ctx.gLines.selectAll("path").data(bySurface, d => d.surface).join("path")
     .attr("class", "evb-line").attr("stroke", d => ctx.COLORS[d.surface])
     .transition(t).attr("d", d => line(d.values));
-
-  // étiquette au bout de chaque courbe, écartées si elles se chevauchent
   const ends = bySurface.map(function (d) {
     const ok = d.values.filter(v => !v.low && v.season <= ctx.period[1]);
     const last = ok[ok.length - 1];
@@ -562,7 +490,6 @@ function evbDrawCurves(t) {
     .transition(t).attr("x", ctx.iw + 10).attr("y", d => d.y);
 }
 
-// Bandes -> courbes, en trois étapes : on retire la légende, les cases deviennent des points, les courbes apparaissent
 function evbToCurves() {
   const ctx = evbCtx;
   ctx.busy = true;
@@ -574,7 +501,6 @@ function evbToCurves() {
     .then(() => { ctx.busy = false; });
 }
 
-// Courbes -> bandes, les mêmes étapes à l'envers
 function evbToBands() {
   const ctx = evbCtx;
   ctx.busy = true;
@@ -586,14 +512,13 @@ function evbToBands() {
     .then(() => { ctx.busy = false; });
 }
 
-// Légende en dégradé faite à la main (TD 5)
 function evbLegend() {
   const ctx = evbCtx;
   const ind = evbInd();
   const w = 180;
   const div = d3.select("#evb-legend");
   div.selectAll("*").remove();
-  const svg = div.append("svg").attr("width", w + 200).attr("height", 34);   // place pour le texte à droite
+  const svg = div.append("svg").attr("width", w + 200).attr("height", 34);
   const grad = svg.append("defs").append("linearGradient").attr("id", "evb-grad");
   grad.selectAll("stop").data(ctx.color.domain()).enter().append("stop")
     .attr("offset", (d, i) => i / 2).attr("stop-color", d => ctx.color(d));

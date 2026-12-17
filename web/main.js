@@ -1,15 +1,12 @@
-// Point d'entrée du site : onglets. Chaque vue a son fichier dans js/ et une fonction appelée ici.
-
 function createViz() {
   initTabs();
-  initServices();       // js/services.js (bas de l'onglet Joueurs)
-  initJoueur();         // js/joueur.js
-  initGlobe();          // js/globe.js
-  initEvolution();      // js/evolution.js
-  initServiceRetour();  // js/service-retour.js
+  initServices();
+  initJoueur();
+  initGlobe();
+  initEvolution();
+  initServiceRetour();
 }
 
-// Onglets : un bouton par section, on affiche celle qui est choisie.
 function initTabs() {
   d3.selectAll("#tabs button").on("click", function () {
     showTab(this.dataset.tab);

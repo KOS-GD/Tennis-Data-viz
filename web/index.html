@@ -28,7 +28,6 @@
       <button data-tab="view-sr">Service et retour</button>
     </nav>
   </header>
-
   <section class="tab" id="view-joueur">
     <h2>Joueurs</h2>
     <div class="bar">
@@ -37,9 +36,7 @@
       <span class="hint" id="jo-message"></span>
       <span class="right seg" id="jo-mode"></span>
     </div>
-
     <div class="layout">
-      <!-- Cartes d'identité : une par joueur (3 au plus) ; elles servent de légende à tout l'onglet -->
       <div>
         <div id="jo-cards"></div>
         <p class="empty" id="jo-empty" hidden>Ajoutez un joueur avec la recherche.</p>
@@ -52,8 +49,6 @@
         </div>
       </div>
     </div>
-
-    <!-- Frise de carrière et adversaires : toute la largeur de l'onglet -->
     <div class="career" id="jo-career">
       <div class="bar">
         <h3>Classement et titres</h3>
@@ -63,8 +58,6 @@
       <h3>Adversaires les plus affrontés</h3>
       <div id="jo-rivals"></div>
     </div>
-
-    <!-- Services : un court par joueur (js/services.js) -->
     <div class="career">
       <div class="bar">
         <h3>Zones de service préférées</h3>
@@ -75,7 +68,6 @@
     </div>
     <div id="jo-tooltip" class="tooltip" hidden></div>
   </section>
-
   <section class="tab" id="view-globe">
     <h2>Le tennis dans le monde</h2>
     <div class="bar">
@@ -85,7 +77,6 @@
       <button type="button" id="gl-play" title="Lecture" aria-label="Lecture">▶</button>
     </div>
     <div id="gl-map">
-      <!-- zoom : posé sur la carte, juste au-dessus de la légende -->
       <span class="gl-zoom">
         <button type="button" id="gl-zoom-out" aria-label="Dézoomer">−</button>
         <button type="button" id="gl-zoom-in" aria-label="Zoomer">+</button>
@@ -94,7 +85,6 @@
     </div>
     <div id="gl-tooltip" class="tooltip" hidden></div>
   </section>
-
   <section class="tab" id="view-evolution">
     <div id="ev-net">
       <h2>Évolution du jeu au filet</h2>
@@ -105,7 +95,6 @@
       </div>
       <div id="ev-chart"></div>
     </div>
-
     <div id="ev-serve">
       <h2>Évolution du service</h2>
       <div class="bar">
@@ -120,13 +109,11 @@
     </div>
     <div id="ev-tooltip" hidden></div>
   </section>
-
   <section class="tab" id="view-sr">
     <h2>Service et retour</h2>
     <div class="sr-seg" id="sr-result"></div>
     <div id="sr-chart">Chargement…</div>
     <div id="sr-tooltip" hidden></div>
   </section>
-
 </body>
 </html>

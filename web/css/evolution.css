@@ -1,7 +1,5 @@
-/* Onglet « Évolution du style de jeu » */
 #view-evolution #ev-chart svg { display: block; width: 100%; height: auto; }
 
-/* Filtre surface et joueurs */
 #view-evolution .ev-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 2px; }
 #view-evolution .ev-seg button {
   padding: 4px 10px; border: none; border-right: 1px solid var(--line);
@@ -19,7 +17,6 @@
 #view-evolution #ev-players button.on { color: var(--text); border-color: var(--muted); }
 #view-evolution .ev-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); }
 
-/* Graphique */
 #view-evolution .ev-grid line { stroke: var(--line); stroke-opacity: .6; }
 #view-evolution .ev-grid .domain { display: none; }
 #view-evolution .ev-axis text { fill: var(--muted); font-size: 11px; }
@@ -27,7 +24,6 @@
 #view-evolution .ev-xaxis .domain { display: none; }
 #view-evolution .ev-xaxis text { font-size: 12px; fill: var(--text); }
 #view-evolution .ev-label { fill: var(--muted); font-size: 12px; }
-/* curseur de surface : même style que les zones de service (css/services.css) */
 #ev-surface { width: 280px; }
 #ev-surface input { width: 100%; margin: 0; accent-color: var(--accent); }
 #ev-surface .sv-ticks { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
@@ -41,7 +37,6 @@
 #view-evolution .ev-median { stroke: var(--text); stroke-width: 2.5; }
 #view-evolution .ev-chosen { stroke: var(--bg); stroke-width: 1; }
 
-/* Légende et infobulle */
 #view-evolution .ev-legend { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
 #view-evolution #ev-tooltip {
   position: fixed; z-index: 10; pointer-events: none; max-width: 260px;
@@ -50,11 +45,8 @@
 }
 #view-evolution .ev-muted { color: var(--muted); }
 
-/* Titre et bascule entre les deux vues de l'onglet */
-/* Les deux vues l'une sous l'autre, séparées par un filet */
 #view-evolution #ev-serve { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); }
 
-/* Vue « le service saison par saison » */
 #view-evolution #evb-chart svg, #view-evolution #evb-overview svg { display: block; width: 100%; height: auto; }
 #view-evolution #evb-indicator { min-width: 260px; }
 #view-evolution #evb-legend { min-height: 34px; }

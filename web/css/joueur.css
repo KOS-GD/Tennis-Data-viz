@@ -1,8 +1,4 @@
-/* Onglet « Joueurs » (joueur.js) : fiche d'un joueur ou comparaison de deux ou trois joueurs.
-   En haut : cartes d'identité à gauche (elles servent de légende), profil à droite.
-   En dessous, sur toute la largeur : frise de carrière, puis adversaires. */
 #view-joueur .layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 32px; align-items: stretch; }
-/* la colonne des cartes descend jusqu'à la frise : chaque carte prend un tiers de la hauteur du profil */
 #view-joueur .layout > div:first-child { display: flex; flex-direction: column; }
 #view-joueur #jo-cards { flex: 1; display: flex; flex-direction: column; gap: 10px; }
 @media (max-width: 900px) { #view-joueur .layout { grid-template-columns: 1fr; gap: 20px; } }
@@ -11,7 +7,6 @@
 #view-joueur .hint:empty { display: none; }
 #view-joueur h3 { margin: 16px 0 8px; font-size: 13px; font-weight: normal; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
 
-/* Bascules (radar / barres, années / âge) : deux boutons accolés */
 #view-joueur .seg { display: flex; }
 #view-joueur .seg button {
   padding: 4px 12px;
@@ -22,7 +17,6 @@
 #view-joueur .seg button + button { border-left: 0; }
 #view-joueur .seg button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 
-/* Cartes d'identité : une par joueur, bord gauche à sa couleur, symbole de sa forme devant le nom */
 #view-joueur .card {
   position: relative; display: flex; gap: 14px; align-items: stretch;
   flex: 0 0 calc((100% - 20px) / 3); min-height: 0; box-sizing: border-box;
@@ -30,7 +24,7 @@
   border: 1px solid var(--line); border-left: 4px solid var(--line);
 }
 #view-joueur .card .photo {
-  flex: 0 0 96px;                /* hauteur : toute la carte (photo recadrée, visage en haut) */
+  flex: 0 0 96px;
   display: flex; align-items: center; justify-content: center;
   border: 1px dashed var(--muted);
   background: var(--chip);
@@ -50,8 +44,7 @@
 #view-joueur .card .remove:hover { color: var(--text); }
 #view-joueur .empty { color: var(--muted); }
 
-/* Profil (640 x 500) : 390 px de haut, centré à droite des cartes, légende dessous */
-#view-joueur #jo-chart svg { display: block; width: 100%; height: 390px; overflow: visible; }   /* centré dans la largeur */
+#view-joueur #jo-chart svg { display: block; width: 100%; height: 390px; overflow: visible; }
 #view-joueur .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 8px; }
 #view-joueur .legend p { margin: 0; color: var(--muted); font-size: 12px; }
 #view-joueur .legend p > span:first-child { display: inline-block; width: 22px; margin-right: 6px; vertical-align: middle; }
@@ -60,18 +53,15 @@
 #view-joueur .key-ci { height: 8px; border: 2px solid var(--muted); border-top: 0; border-bottom: 0; position: relative; }
 #view-joueur .key-ci::after { content: ""; position: absolute; left: 0; right: 0; top: 3px; border-top: 2px solid var(--muted); }
 
-/* Grilles discrètes */
 #view-joueur .ring, #view-joueur .spoke, #view-joueur .track { fill: none; stroke: var(--line); stroke-width: 1; }
 #view-joueur .median { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; }
 #view-joueur .label { fill: var(--text); font-size: 13px; }
 #view-joueur .range, #view-joueur .tick text { fill: var(--muted); font-size: 11px; }
-/* radar réduit à 390 px de haut : libellés plus gros dans le viewBox pour rester lisibles (~12 px à l'écran) */
 #view-joueur .axis-label .label { font-size: 16px; }
 #view-joueur .axis-label .range { font-size: 13px; }
 #view-joueur .tick line { stroke: var(--muted); }
 #view-joueur .median-tick line { stroke-dasharray: 2 2; }
 
-/* Marques des joueurs (la couleur vient du script) ; marqueur creux = peu de données */
 #view-joueur .poly { fill-opacity: .08; stroke-width: 2; stroke-linejoin: round; }
 #view-joueur .poly.partial { fill: none; }
 #view-joueur .mark .hit { fill: transparent; }
@@ -80,7 +70,6 @@
 #view-joueur .mark:hover .symbol { stroke: var(--text); }
 #view-joueur .ci-line, #view-joueur .cap { stroke-width: 2; }
 
-/* Infobulle */
 #view-joueur .tooltip {
   position: fixed; z-index: 10; pointer-events: none;
   max-width: 300px; padding: 6px 8px;
@@ -94,13 +83,10 @@
 #view-joueur .tooltip .spark text { fill: var(--muted); font-size: 10px; }
 #view-joueur .tooltip .spark path.domain, #view-joueur .tooltip .spark line { stroke: var(--muted); }
 
-/* Frise de carrière et adversaires : sous le profil, sur toute la largeur */
 #view-joueur .career { margin-top: 24px; padding-top: 4px; border-top: 1px solid var(--line); }
 #view-joueur .career .bar { margin: 12px 0 4px; }
 #view-joueur .career .bar h3 { margin: 0; }
 
-/* Frise (drawTimeline) : style des TD, axes D3 par défaut, police sans-serif 10 px (TD 5),
-   repères #DDD et titres d'axe gris tournés (TD 2, TD 4) */
 #view-joueur #jo-timeline svg, #view-joueur #jo-rivals svg {
   display: block; width: 100%; height: auto; overflow: visible;
   font-family: sans-serif; font-size: 10px;
@@ -113,11 +99,9 @@
 #view-joueur .tl-win, #view-joueur .tl-loss, #view-joueur .tl-title { cursor: help; }
 #view-joueur .tl-end { font-weight: bold; }
 #view-joueur .tl-rowname { font-weight: bold; }
-/* légendes de la frise, chacune sous son graphique */
 #view-joueur .tl-keytxt { fill: #888; font: 10px sans-serif; }
 #view-joueur .tl-best-lb { font: bold 10px sans-serif; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
 
-/* Adversaires (drawRivals) : un diagramme papillon par joueur, côte à côte */
 #view-joueur #jo-rivals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 #view-joueur .rv-title { font-size: 12px; font-weight: bold; }
 #view-joueur .rv-name { fill: #444; }

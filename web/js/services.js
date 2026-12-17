@@ -1,24 +1,19 @@
-// Bas de l'onglet « Joueurs » : où servent les joueurs comparés ? Un court par joueur.
-// Un curseur choisit la surface (gazon, dur, terre battue ou toutes).
-// Données : data/charting_serve_direction.csv et data/charting_matches.csv
-
 const svCtx = {
-  PX: 30,                // pixels par mètre
-  W: 10.97,              // largeur du court (double)
-  S: 8.23,               // largeur du simple
-  SL: 6.4,               // ligne de service, depuis le filet
-  DEPTH: 8.5,            // profondeur de court dessinée sous le filet
-  MARGIN: 1,             // bord autour du court
+  PX: 30,
+  W: 10.97,
+  S: 8.23,
+  SL: 6.4,
+  DEPTH: 8.5,
+  MARGIN: 1,
   DURATION: 900,
   SURFACES: ["Grass", "Hard", "Clay", "All"],
   NAMES: { Grass: "Gazon", Hard: "Dur", Clay: "Terre battue", All: "Toutes" },
   COURT: { Grass: "#6f8f63", Hard: "#5d7594", Clay: "#b5785c", All: "#8c8c88" },
   ZONES: ["ad_wide", "ad_middle", "ad_t", "deuce_t", "deuce_middle", "deuce_wide"],
   surface: "All",
-  players: [],           // joueurs choisis dans l'onglet : [{ name, color }]
+  players: [],
 };
 
-// Écart à la moyenne du circuit (en points) : échelle divergente, neutre à 0 (séance 2, TD 5)
 svCtx.color = d3.scaleLinear().domain([-10, 0, 10])
   .range(["#4a78b0", "#f2efe8", "#c0473c"]).clamp(true);
 
@@ -34,17 +29,15 @@ function initServices() {
   });
 }
 
-// Appelée par joueur.js à chaque changement de sélection
 function svSetPlayers(players) {
   svCtx.players = players;
   if (svCtx.counts) svDraw();
 }
 
-// Services bons par zone : pour chaque joueur et surface, et pour tout le circuit.
 function svPrepare(dir, matches) {
   const byId = {};
   matches.forEach(m => { byId[m.match_id] = m; });
-  svCtx.counts = {};   // clé "joueur|surface" ou "tous|surface" (surface "All" : toutes)
+  svCtx.counts = {};
   dir.filter(d => d.row === "Total").forEach(function (d) {
     const m = byId[d.match_id];
     const name = m[d.player + "_name"];
@@ -55,7 +48,6 @@ function svPrepare(dir, matches) {
   });
 }
 
-// Part de chaque zone dans son carré de service (égalité ou avantage)
 function svShares(c) {
   const ad = c.ad_wide + c.ad_middle + c.ad_t;
   const deuce = c.deuce_t + c.deuce_middle + c.deuce_wide;
@@ -64,12 +56,10 @@ function svShares(c) {
   return res;
 }
 
-// x d'une zone : les six zones côte à côte, carré avantage à gauche, carré égalité à droite
 function svZoneX(i) {
   return (svCtx.MARGIN + (svCtx.W - svCtx.S) / 2 + i * svCtx.S / 6) * svCtx.PX;
 }
 
-// Curseur : 4 positions, les noms des surfaces dessous (cliquables)
 function svDrawSlider() {
   const box = d3.select("#sv-surface");
   box.append("input").attr("type", "range").attr("min", 0).attr("max", 3).attr("step", 1)
@@ -87,13 +77,11 @@ function svSetSurface(s) {
   if (svCtx.counts) svDraw();
 }
 
-// Un court (svg) par joueur
 function svDraw() {
   const w = (svCtx.W + 2 * svCtx.MARGIN) * svCtx.PX;
   const h = (svCtx.DEPTH + svCtx.MARGIN) * svCtx.PX;
   const t = d3.transition().duration(svCtx.DURATION);
   d3.selectAll("#sv-surface .sv-ticks span").classed("on", d => d === svCtx.surface);
-
   d3.select("#sv-courts").selectAll("svg").data(svCtx.players, d => d.name)
     .join(
       enter => enter.append("svg").attr("viewBox", `0 0 ${w} ${h + 74}`)
@@ -113,15 +101,11 @@ function svDrawCourt(svg, w, h) {
   const g = svg.append("g").attr("transform", "translate(0,26)");
   g.append("rect").attr("class", "ground").attr("width", w).attr("height", h)
     .attr("fill", svCtx.COURT[svCtx.surface]);
-
-  // Six zones, colorées selon l'écart à la moyenne
   g.selectAll("rect.zone").data(svCtx.ZONES).enter().append("rect")
     .attr("class", "zone")
     .attr("x", (d, j) => svZoneX(j)).attr("y", top)
     .attr("width", zw).attr("height", zh)
     .attr("fill", svCtx.color(0));
-
-  // Lignes du court
   const x0 = svCtx.MARGIN * svCtx.PX, x1 = w - x0;
   const xs0 = svZoneX(0), xs1 = svZoneX(6), xc = svZoneX(3);
   const lines = [
@@ -131,15 +115,11 @@ function svDrawCourt(svg, w, h) {
   g.selectAll("line.court").data(lines).enter().append("line")
     .attr("x1", d => d[0]).attr("y1", d => d[1]).attr("x2", d => d[2]).attr("y2", d => d[3])
     .attr("stroke", "white").attr("stroke-width", 2);
-  // Filet
   g.append("line").attr("x1", 0).attr("x2", w).attr("y1", top).attr("y2", top)
     .attr("stroke", "#222").attr("stroke-width", 4);
-
-  // Pourcentage de chaque zone, sous le court
   g.selectAll("text.sv-pct").data(svCtx.ZONES).enter().append("text")
     .attr("class", "sv-pct").attr("text-anchor", "middle")
     .attr("x", (d, j) => svZoneX(j) + zw / 2).attr("y", h + 20);
-  // Nom de chaque carré
   g.append("text").attr("class", "sv-box").attr("x", svZoneX(1.5)).attr("y", h + 40)
     .attr("text-anchor", "middle").text("gauche");
   g.append("text").attr("class", "sv-box").attr("x", svZoneX(4.5)).attr("y", h + 40)
@@ -151,7 +131,6 @@ function svUpdateCourt(svg, d, t) {
   const c = svCtx.counts[d.name + "|" + s];
   const avg = svShares(svCtx.counts["tous|" + s]);
   const p = c ? svShares(c) : null;
-
   svg.select(".sv-title").attr("fill", d.color).text(d.name);
   svg.select("rect.ground").transition(t).attr("fill", svCtx.COURT[s]);
   svg.selectAll("rect.zone").transition(t)
@@ -159,7 +138,6 @@ function svUpdateCourt(svg, d, t) {
   svg.selectAll("text.sv-pct").text(z => (p ? d3.format(".0%")(p[z]) : "–"));
 }
 
-// Légende de l'échelle de couleur : un dégradé fait à la main, comme au TD 5
 function svDrawLegend() {
   const w = 180, h = 10, m = 24;
   const svg = d3.select("#sv-legend").append("svg").attr("width", w + 2 * m).attr("height", 46);
@@ -170,7 +148,6 @@ function svDrawLegend() {
     .text("Écart à la moyenne du circuit");
   const g = svg.append("g").attr("transform", `translate(${m},16)`);
   g.append("rect").attr("width", w).attr("height", h).attr("fill", "url(#sv-gradient)");
-  // L'échelle est bornée : au-delà de 10 points d'écart, la couleur ne change plus
   const x = d3.scaleLinear().domain([-10, 10]).range([0, w]);
   g.append("g").attr("transform", `translate(0,${h})`)
     .call(d3.axisBottom(x).tickValues([-10, 0, 10]).tickSize(4)
