@@ -15,8 +15,8 @@
 
 const glCtx = {
   W: 1160,
-  H: 640,
-  R: 290,                    // rayon du globe
+  H: 700,
+  R: 340,                    // rayon du globe : il touche le bord droit (il passe sous la légende quand on zoome)
   MAP_X: 250,                // la carte commence à droite de la légende
   FADE: 0.35,                // couleur d'un écart non significatif : 35 % de sa teinte, le reste en neutre
   MIN_N: 100,                // moins de 100 matchs sur terre ou sur dur : écart jugé incertain
@@ -48,7 +48,7 @@ const glCtx = {
 
 const glFmt = d3.formatLocale({ decimal: ",", thousands: " ", grouping: [3], currency: ["", " €"] });
 const glPct = v => `${glFmt.format(".1f")(v * 100)} %`;
-const glPts = v => `${v > 0 ? "+" : v < 0 ? "−" : ""}${glFmt.format(".1f")(Math.abs(v))} pts`;
+const glPts = v => `${v > 0 ? "+" : v < 0 ? "−" : ""}${glFmt.format(".1f")(Math.abs(v))} %`;
 
 function initGlobe() {
   Promise.all([
@@ -128,7 +128,7 @@ function glDrawControls() {
   d3.select("#gl-play").on("click", function () {
     if (ctx.timer) { glStop(); return; }
     if (ctx.year >= ctx.YEARS[1]) glSetYear(ctx.YEARS[0], true);
-    d3.select(this).text("❚❚ Pause");
+    d3.select(this).text("❚❚").attr("title", "Pause").attr("aria-label", "Pause");
     ctx.timer = d3.interval(function () {
       if (ctx.year >= ctx.YEARS[1]) { glStop(); return; }
       glSetYear(ctx.year + 1, true);
@@ -138,7 +138,7 @@ function glDrawControls() {
 
 function glStop() {
   if (glCtx.timer) { glCtx.timer.stop(); glCtx.timer = null; }
-  d3.select("#gl-play").text("▶ Lecture");
+  d3.select("#gl-play").text("▶").attr("title", "Lecture").attr("aria-label", "Lecture");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -148,7 +148,7 @@ function glStop() {
 function glDrawMap() {
   const ctx = glCtx;
   // globe : projection orthographique (on ne voit qu'un hémisphère à la fois)
-  ctx.proj = d3.geoOrthographic().scale(ctx.R).translate([ctx.MAP_X + (ctx.W - ctx.MAP_X) / 2, ctx.H / 2])
+  ctx.proj = d3.geoOrthographic().scale(ctx.R).translate([ctx.W - ctx.R - 10, ctx.H / 2])
     .rotate(ctx.ROTATE0).precision(0.3);
   ctx.path = d3.geoPath().projection(ctx.proj);
 
@@ -178,7 +178,6 @@ function glDrawMap() {
   ctx.outline = ctx.gMap.append("path").datum({ type: "Sphere" }).attr("class", "gl-outline");
 
   ctx.gPlayers = svg.append("g").attr("id", "gl-players");
-  ctx.yearLabel = svg.append("text").attr("class", "gl-year").attr("x", 24).attr("y", ctx.H - 24);
 
   // Faire tourner : glisser fait pivoter la projection (d3.drag, comme au TD 7)
   svg.call(d3.drag().on("start", glStartDrag).on("drag", glDragging));
@@ -257,7 +256,6 @@ function glSetYear(year, animate) {
   ctx.year = year;
   d3.select("#gl-year").property("value", year);
   d3.select("#gl-year-label").text(year);
-  ctx.yearLabel.text(year);
   glPlacePlayers(animate);
 }
 
@@ -350,19 +348,18 @@ function glPlacePlayers(animate) {
 
 function glDrawLegend() {
   const ctx = glCtx;
-  const H = 150, W = 14, x0 = 24, y0 = 56;
+  const H = 150, W = 14, x0 = 24, y0 = 96;   // sous les boutons de zoom
   const g = d3.select("#gl-map svg").append("g").attr("id", "gl-legend").attr("transform", `translate(${x0},${y0})`);
   // fond blanc : quand on zoome, le globe passe sous la légende
-  g.append("rect").attr("class", "gl-legend-bg").attr("x", -14).attr("y", -46).attr("width", 240).attr("height", H + 110);
-  g.append("text").attr("class", "gl-legend-title").attr("y", -30).text("Victoires sur terre battue");
-  g.append("text").attr("class", "gl-legend-title").attr("y", -16).text("moins victoires sur dur");
+  g.append("rect").attr("class", "gl-legend-bg").attr("x", -14).attr("y", -96).attr("width", 240).attr("height", H + 160);   // jusque sous les boutons de zoom
+  g.append("text").attr("class", "gl-legend-title").attr("y", -16).text("Surface préférentielle");
   const scale = d3.scaleLinear().domain([ctx.MAX_DIFF, -ctx.MAX_DIFF]).range([0, H]);
   g.selectAll("line").data(d3.range(0, H + 1)).enter().append("line")
     .attr("x1", 0).attr("x2", W).attr("y1", d => d).attr("y2", d => d)
     .attr("stroke", d => ctx.color(scale.invert(d)));
   g.append("g").attr("transform", `translate(${W},0)`)
     .call(d3.axisRight(scale).tickValues([-ctx.MAX_DIFF, -6, 0, 6, ctx.MAX_DIFF])
-      .tickFormat(v => (v === ctx.MAX_DIFF ? "≥ +12 pts" : v === -ctx.MAX_DIFF ? "≤ −12 pts" : glPts(v).replace(",0", ""))));
+      .tickFormat(v => (v === ctx.MAX_DIFF ? "≥ +12 %" : v === -ctx.MAX_DIFF ? "≤ −12 %" : glPts(v).replace(",0", ""))));
 
   // incertitude (séance 4) : pâli + hachures ; gris : pas assez de données
   const k = g.append("g").attr("transform", `translate(0,${H + 24})`);
@@ -391,8 +388,7 @@ function glCountryTip(f) {
 
 function glPlayerTip(d) {
   const s = glCtx.stats.get(d.iso);
-  return `<b>${d.name}</b><br>${d.rank === 1 ? "1er" : d.rank + "e"} au classement de fin ${d.year}
-    ${s ? `<br><span class="faint">${s.country}</span>` : ""}`;
+  return `<b>${d.name}</b><br>${d.rank === 1 ? "1er" : d.rank + "e"}${s ? `<br>${s.country}` : ""}`;
 }
 
 function glShowTooltip(event, html) {

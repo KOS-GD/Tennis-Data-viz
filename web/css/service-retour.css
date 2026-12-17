@@ -26,8 +26,14 @@
   stroke: #fff; stroke-width: 3; stroke-opacity: .85; paint-order: stroke;
 }
 
-/* Barres */
-#view-sr .sr-bar { cursor: pointer; font-size: 11px; }
+/* Barres : même style que les barres d'adversaires de l'onglet Joueurs (police des TD, noms gris foncé,
+   valeurs gris clair, titre en gras, trait vertical à 0) */
+#view-sr #srBars text { font-family: sans-serif; font-size: 9.2px; }   /* = 11 px à l'écran, comme les papillons */
+#view-sr #srBars .sr-bar-name { fill: #444; }
+#view-sr #srBars .sr-counter { fill: #888; }
+#view-sr #srBarsTitle { fill: #444; font-size: 11px; font-weight: bold; }
+#view-sr .sr-bars-zero { stroke: #444; }
+#view-sr .sr-bar { cursor: pointer; }
 
 /* Infobulle */
 #view-sr #sr-tooltip {

@@ -170,12 +170,12 @@ function svDrawLegend() {
     .selectAll("stop").data(svCtx.color.domain()).enter().append("stop")
     .attr("offset", (d, i) => i / 2).attr("stop-color", d => svCtx.color(d));
   svg.append("text").attr("x", m + w / 2).attr("y", 10).attr("text-anchor", "middle")
-    .text("Écart à la moyenne du circuit (points de %)");
+    .text("Écart à la moyenne du circuit");
   const g = svg.append("g").attr("transform", `translate(${m},16)`);
   g.append("rect").attr("width", w).attr("height", h).attr("fill", "url(#sv-gradient)");
   // L'échelle est bornée : au-delà de 10 points d'écart, la couleur ne change plus
   const x = d3.scaleLinear().domain([-10, 10]).range([0, w]);
   g.append("g").attr("transform", `translate(0,${h})`)
     .call(d3.axisBottom(x).tickValues([-10, 0, 10]).tickSize(4)
-      .tickFormat(d => (d < 0 ? "≤ −10" : d > 0 ? "≥ +10" : "0")));
+      .tickFormat(d => (d < 0 ? "≤ −10 %" : d > 0 ? "≥ +10 %" : "0")));
 }

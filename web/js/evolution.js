@@ -33,7 +33,7 @@ const evCtx = {
 };
 
 function initEvolution() {
-  evDrawModes();   // bascule « filet par décennie » / « service saison par saison » (bas du fichier)
+  evbInit();       // deuxième vue, placée sous la première : le service saison par saison (bas du fichier)
   Promise.all([
     d3.csv("data/charting_net_points.csv", d3.autoType),
     d3.csv("data/charting_overview.csv", d3.autoType),
@@ -81,14 +81,22 @@ function evPrepare(net, overview, matches) {
 
 function evDrawControls() {
   // Filtre surface (requête dynamique, séance 3)
-  d3.select("#ev-surface").selectAll("button").data(evCtx.SURFACES).enter().append("button")
+  // même curseur que les zones de service de l'onglet Joueurs (services.js), dans le même ordre
+  const order = ["Grass", "Hard", "Clay", "All"];
+  const setSurface = function (d) {
+    evCtx.surface = d;
+    d3.select("#ev-surface input").property("value", order.indexOf(d));
+    d3.selectAll("#ev-surface .sv-ticks span").classed("on", s => s === d);
+    evUpdate(true);
+  };
+  const box = d3.select("#ev-surface");
+  box.append("input").attr("type", "range").attr("min", 0).attr("max", 3).attr("step", 1)
+    .property("value", order.indexOf(evCtx.surface))
+    .on("input", function () { setSurface(order[+this.value]); });
+  box.append("div").attr("class", "sv-ticks").selectAll("span").data(order).enter().append("span")
     .text(d => evCtx.NAMES[d])
     .classed("on", d => d === evCtx.surface)
-    .on("click", function (event, d) {
-      evCtx.surface = d;
-      d3.selectAll("#ev-surface button").classed("on", s => s === d);
-      evUpdate(true);
-    });
+    .on("click", (event, d) => setSurface(d));
   // Joueurs mis en avant : 3 au plus, le plus ancien choisi sort quand on en ajoute un 4e
   d3.select("#ev-players").selectAll("button").data(evCtx.PLAYERS).enter().append("button")
     .html(d => `<span class="ev-dot"></span>${d.name}`)
@@ -218,11 +226,6 @@ function evUpdate(animate) {
       `<span class="ev-muted">${d.net} points au filet sur ${d.points}</span>`))
     .on("mousemove", evMoveTooltip).on("mouseleave", evHideTooltip);
 
-  // Effectif sous chaque décennie
-  ctx.gCount.selectAll("text").data(stats, d => d.decade).join("text")
-    .attr("class", "ev-count")
-    .attr("x", d => ctx.x(d.decade) + ctx.bw / 2).attr("y", ctx.ih + 38)
-    .attr("text-anchor", "middle").text(d => "n = " + d.n.toLocaleString("fr-FR"));
 
   // Boutons des joueurs : pastille colorée seulement si le joueur est choisi
   d3.selectAll("#ev-players button").classed("on", d => ctx.selected.includes(d.name))
@@ -255,7 +258,7 @@ function evHideTooltip() {
 const evbCtx = {
   W: 1100,
   H: 330,
-  OV_H: 70,
+  OV_H: 160,
   MARGIN: { left: 96, right: 104, top: 16, bottom: 28 },
   SEASONS: [1991, 2025],      // 2026 retirée : saison commencée, pas encore de gazon
   REF: [1991, 2025],          // période de référence des bandes : toute la période (moyenne de la surface)
@@ -272,8 +275,8 @@ const evbCtx = {
   EXCLUDED: ["Grass|2020"],   // valeur aberrante (2 matchs sur gazon en 2020) : trou dans la courbe, case hachurée
   SCALE_MIN: 50,              // saisons prises en compte pour fixer les échelles
   INDICATORS: [
-    { key: "gap", name: "Avance du vainqueur au service", unit: " pts",
-      desc: "Points gagnés au service : vainqueur moins perdant." },
+    { key: "gap", name: "Écart vainqueur − perdant au service", unit: " %",
+      desc: "% de points gagnés au service par le vainqueur, moins le même % pour le perdant." },
     { key: "serve", name: "Points gagnés au service", unit: " %",
       desc: "Part des points gagnés par le serveur." },
     { key: "ace", name: "Aces par point de service", unit: " %",
@@ -285,24 +288,7 @@ const evbCtx = {
   busy: false,               // pas de nouveau clic pendant une transition en étapes
 };
 
-// Bascule entre les deux vues de l'onglet
-function evDrawModes() {
-  const modes = [
-    { key: "net", name: "Le filet par décennie", title: "Le jeu au filet, décennie par décennie" },
-    { key: "serve", name: "Le service saison par saison", title: "Le service, saison par saison" },
-  ];
-  d3.select("#ev-mode").selectAll("button").data(modes).enter().append("button")
-    .text(d => d.name)
-    .classed("on", d => d.key === "net")
-    .on("click", function (event, d) {
-      d3.selectAll("#ev-mode button").classed("on", m => m.key === d.key);
-      d3.select("#ev-title").text(d.title);
-      d3.select("#ev-net").attr("hidden", d.key === "net" ? null : true);
-      d3.select("#ev-serve").attr("hidden", d.key === "serve" ? null : true);
-      if (d.key === "serve" && !evbCtx.loaded) evbInit();
-    });
-}
-
+// Deuxième vue de l'onglet, sous le filet par décennie : le service saison par saison
 function evbInit() {
   evbCtx.loaded = true;
   d3.csv("data/atp_matches.csv").then(function (matches) {
@@ -379,12 +365,16 @@ function evbStat(key, s) {
 
 function evbDrawControls() {
   const ctx = evbCtx;
-  d3.select("#evb-indicator").selectAll("option").data(ctx.INDICATORS).enter().append("option")
-    .attr("value", d => d.key).text(d => d.name);
-  d3.select("#evb-indicator").on("change", function () {
-    ctx.indicator = this.value;
-    evbUpdate(true);
-  });
+  // mesure : boutons accolés, comme la bascule Bandes / Courbes
+  d3.select("#evb-indicator").selectAll("button").data(ctx.INDICATORS).enter().append("button")
+    .text(d => d.name)
+    .classed("on", d => d.key === ctx.indicator)
+    .on("click", function (event, d) {
+      if (ctx.busy || d.key === ctx.indicator) return;
+      ctx.indicator = d.key;
+      d3.selectAll("#evb-indicator button").classed("on", b => b.key === d.key);
+      evbUpdate(true);
+    });
   d3.select("#evb-display").selectAll("button")
     .data([{ key: "bands", name: "Bandes" }, { key: "curves", name: "Courbes" }])
     .enter().append("button")
@@ -521,7 +511,7 @@ function evbUpdate(animate) {
     .join("rect").attr("class", "evb-mark")
     .on("mouseenter", (event, d) => evShowTooltip(event, evbTooltip(d)))
     .on("mousemove", evMoveTooltip).on("mouseleave", evHideTooltip);
-  ctx.yLabel.text(ind.name + (ind.unit === " pts" ? " (points de %)" : " (%)"));
+  ctx.yLabel.text(ind.name + " (%)");
 
   // vue d'ensemble : la mesure choisie, une ligne par surface
   ctx.oy.domain(ctx.y.domain());
@@ -607,7 +597,7 @@ function evbLegend() {
   const w = 180;
   const div = d3.select("#evb-legend");
   div.selectAll("*").remove();
-  const svg = div.append("svg").attr("width", w + 140).attr("height", 34);
+  const svg = div.append("svg").attr("width", w + 200).attr("height", 34);   // place pour le texte à droite
   const grad = svg.append("defs").append("linearGradient").attr("id", "evb-grad");
   grad.selectAll("stop").data(ctx.color.domain()).enter().append("stop")
     .attr("offset", (d, i) => i / 2).attr("stop-color", d => ctx.color(d));
@@ -615,9 +605,9 @@ function evbLegend() {
   const fmt = v => (v > 0 ? "+" : "") + String(v).replace(".", ",");
   svg.selectAll("text.tick").data(ctx.color.domain()).enter().append("text").attr("class", "evb-legend-text")
     .attr("x", (d, i) => i * w / 2).attr("y", 26)
-    .attr("text-anchor", (d, i) => ["start", "middle", "end"][i]).text(d => fmt(d) + (d === 0 ? "" : " pts"));
+    .attr("text-anchor", (d, i) => ["start", "middle", "end"][i]).text(d => fmt(d) + (d === 0 ? "" : " %"));
   svg.append("text").attr("class", "evb-legend-text").attr("x", w + 8).attr("y", 11)
-    .text(`écart à la moyenne ${ctx.REF[0]}–${ctx.REF[1]}`);
+    .text("écart à la moyenne");
   div.style("opacity", ctx.display === "bands" ? 1 : 0);
   div.classed("evb-bands-only", true);
 }
@@ -638,5 +628,5 @@ function evbTooltip(d) {
   if (d.out) return head + "Valeur écartée";
   if (d.low) return head + "Pas de valeur";
   return head + `${f(d.v)}${ind.unit}<br>` +
-    `<span class="ev-muted">${d.diff > 0 ? "+" : ""}${f(d.diff)} pts / moyenne</span>`;
+    `<span class="ev-muted">${d.diff > 0 ? "+" : ""}${f(d.diff)} % / moyenne</span>`;
 }

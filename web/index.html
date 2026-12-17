@@ -32,8 +32,7 @@
   <section class="tab" id="view-joueur">
     <h2>Joueurs</h2>
     <div class="bar">
-      <label for="jo-input">Ajouter un joueur</label>
-      <input id="jo-input" list="jo-list" placeholder="Rechercher un nom…" autocomplete="off">
+      <input id="jo-input" list="jo-list" placeholder="Ajouter un joueur…" aria-label="Ajouter un joueur" autocomplete="off">
       <datalist id="jo-list"></datalist>
       <span class="hint" id="jo-message"></span>
       <span class="right seg" id="jo-mode"></span>
@@ -69,7 +68,7 @@
     <!-- Services : un court par joueur (js/services.js) -->
     <div class="career">
       <div class="bar">
-        <h3>Où servent-ils ?</h3>
+        <h3>Zones préférées de service</h3>
         <div class="right" id="sv-surface"></div>
       </div>
       <div id="sv-courts"></div>
@@ -79,42 +78,40 @@
   </section>
 
   <section class="tab" id="view-globe">
-    <h2>Où gagne-t-on sur terre battue ?</h2>
+    <h2>Le tennis dans le monde</h2>
     <div class="bar">
       <label><input type="checkbox" id="gl-show" checked> Top 10 de fin d'année</label>
       <input type="range" id="gl-year" step="1">
       <span id="gl-year-label"></span>
-      <button type="button" id="gl-play">▶ Lecture</button>
-      <span class="right gl-zoom">
+      <button type="button" id="gl-play" title="Lecture" aria-label="Lecture">▶</button>
+    </div>
+    <div id="gl-map">
+      <!-- zoom : posé sur la carte, juste au-dessus de la légende -->
+      <span class="gl-zoom">
         <button type="button" id="gl-zoom-out" aria-label="Dézoomer">−</button>
         <button type="button" id="gl-zoom-in" aria-label="Zoomer">+</button>
         <button type="button" id="gl-reset">Recentrer</button>
       </span>
     </div>
-    <div id="gl-map"></div>
     <div id="gl-tooltip" class="tooltip" hidden></div>
   </section>
 
   <section class="tab" id="view-evolution">
-    <div class="ev-head">
-      <h2 id="ev-title">Le jeu au filet, décennie par décennie</h2>
-      <div class="ev-seg" id="ev-mode"></div>
-    </div>
-
     <div id="ev-net">
+      <h2>Évolution du jeu au filet</h2>
       <div class="bar">
         <label>Surface</label>
-        <div class="ev-seg" id="ev-surface"></div>
-        <label>Joueurs (3 au plus)</label>
+        <div id="ev-surface"></div>
         <div id="ev-players"></div>
       </div>
       <div id="ev-chart"></div>
     </div>
 
-    <div id="ev-serve" hidden>
+    <div id="ev-serve">
+      <h2>Évolution du service</h2>
       <div class="bar">
-        <label for="evb-indicator">Mesure</label>
-        <select id="evb-indicator"></select>
+        <label>Mesure</label>
+        <div class="ev-seg" id="evb-indicator"></div>
         <label>Affichage</label>
         <div class="ev-seg" id="evb-display"></div>
         <div class="right" id="evb-legend"></div>

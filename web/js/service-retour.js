@@ -12,10 +12,10 @@ const srCtx = {
   Y: [6, 70],             // points gagnés au retour (%) ; cadre symétrique : X = 100 - Y
   MIN_SVPT: 20,           // un joueur avec moins de 20 points de service : match écarté
   SIZE: 330,              // côté de l'histogramme, en pixels
-  BAR_H: 22,              // épaisseur d'une barre
-  BAR_STEP: 32,           // d'une barre à la suivante
+  BAR_H: 32,              // épaisseur d'une barre
+  BAR_STEP: 55,           // une ligne par surface : les trois barres en haut, sur la moitié de la hauteur de l'histogramme
   BARS_X: 190,            // décalage des barres, à droite de l'histogramme et de sa légende
-  BARS_W: 220,            // longueur maximale d'une barre (100 %)
+  BARS_W: 110,            // longueur maximale d'une barre (100 %)
   MARGIN: { left: 80, top: 34, bottom: 46 },
   DURATION: 600,
   SURFACES: ["Hard", "Clay", "Grass"],   // moquette laissée de côté, comme dans les autres onglets
@@ -121,8 +121,8 @@ function srDrawFrame() {
     .attr("stroke-width", 1.2);
   const angle = Math.atan2(ctx.y(100 - x1) - ctx.y(100 - x0), ctx.x(x1) - ctx.x(x0)) * 180 / Math.PI;
   g.append("text").attr("class", "sr-diag-label")
-    .attr("transform", `translate(${ctx.x(x0 + 1.5)},${ctx.y(100 - x0 - 0.5)}) rotate(${angle})`)
-    .text("au-dessus : mieux servi que l'adversaire");
+    .attr("transform", `translate(${ctx.x(x0 + 4)},${ctx.y(100 - x0 - 3)}) rotate(${angle})`)
+    .text("aussi bien servi que l'adversaire");   // service + retour = 100 : même % de points gagnés au service
 
   // sélection rectangulaire (TD 3) ; elle sert aussi à lire la case sous la souris
   ctx.brush = d3.brush().extent([[0, 0], [S, S]]).on("brush end", srBrushed);
@@ -244,22 +244,19 @@ function srBarData() {
 }
 
 // Diagramme en barres à droite de l'histogramme, comme en PC 3 (nuage + barres liés par la sélection) et
-// construit comme en PC 4 : un <g> par surface, translaté, avec son libellé et son compteur.
+// construit comme en PC 4 : un <g> par surface, translaté, avec son libellé et sa valeur.
 function srDrawBars() {
   const ctx = srCtx;
-  const top = ctx.MARGIN.top + (ctx.SIZE - ctx.SURFACES.length * ctx.BAR_STEP) / 2;   // centré en hauteur
-  ctx.bx = d3.scaleLinear().domain([0, 1]).range([0, ctx.BARS_W]);   // barres : l'axe part de 0 (séance 4)
+  const n = ctx.SURFACES.length;
+  const top = ctx.MARGIN.top;   // le haut des barres au niveau du haut de l'histogramme
+  ctx.bx = d3.scaleLinear().domain([0, 1]).range([0, ctx.BARS_W]);   // barres : la longueur part de 0 (séance 4)
   const svg = d3.select("#sr-chart svg");
   const barsG = svg.append("g").attr("id", "srBars").attr("transform", `translate(${ctx.MARGIN.left + ctx.SIZE + ctx.BARS_X},${top})`);
 
-  // axe des x et son titre
-  barsG.append("g").attr("class", "sr-axis")
-    .attr("transform", `translate(0,${ctx.SURFACES.length * ctx.BAR_STEP})`)
-    .call(d3.axisBottom(ctx.bx).ticks(5).tickFormat(d => Math.round(d * 100) + " %"));
-  barsG.append("text")
-    .attr("x", ctx.BARS_W / 2).attr("y", ctx.SURFACES.length * ctx.BAR_STEP + 34)
-    .style("text-anchor", "middle").style("fill", "#888")
-    .attr("id", "srBarsTitle");
+  // Même style que les barres d'adversaires de l'onglet Joueurs : titre au-dessus, trait vertical à 0,
+  // nom à gauche, valeur au bout de la barre, pas d'axe
+  barsG.append("text").attr("id", "srBarsTitle").attr("x", 0).attr("y", -12);
+  barsG.append("line").attr("class", "sr-bars-zero").attr("y1", -6).attr("y2", n * ctx.BAR_STEP);
 
   // un <g> par surface
   const surfG = barsG.selectAll("g.sr-bar").data(srBarData(), d => d.surface).enter().append("g")
@@ -272,17 +269,16 @@ function srDrawBars() {
       srUpdateBars(ctx.DURATION / 2);
     });
   // libellé
-  surfG.append("text")
-    .attr("x", -8).attr("y", ctx.BAR_H / 2).attr("dy", "0.35em")
-    .style("text-anchor", "end").style("fill", "#888")
+  surfG.append("text").attr("class", "sr-bar-name")
+    .attr("x", -6).attr("y", ctx.BAR_STEP / 2).attr("dy", "0.35em")
+    .style("text-anchor", "end")
     .text(d => ctx.NAMES[d.surface]);
   // barre, avec une infobulle <title> comme en PC
-  surfG.append("rect").attr("height", ctx.BAR_H).attr("width", 0)
+  surfG.append("rect").attr("y", (ctx.BAR_STEP - ctx.BAR_H) / 2).attr("height", ctx.BAR_H).attr("width", 0)
     .append("title");
-  // compteur (nombre de joueurs-matchs dans la zone), comme createCounter() en PC 4
+  // valeur au bout de la barre
   surfG.append("text").attr("class", "sr-counter")
-    .attr("y", ctx.BAR_H / 2).attr("dy", "0.35em")
-    .style("fill", "#444");
+    .attr("y", ctx.BAR_STEP / 2).attr("dy", "0.35em");
 }
 
 function srUpdateBars(duration) {
@@ -299,8 +295,8 @@ function srUpdateBars(duration) {
     .text(d => `${ctx.NAMES[d.surface]} : ${f(d.p)} de matchs ${word} (IC 95 % : ${f(d.lo)} à ${f(d.hi)}), ${nf(d.n)} joueurs-matchs`);
   surfG.select("text.sr-counter")
     .transition().duration(duration)
-    .attr("x", d => ctx.bx(d.p) + 6)
-    .text(d => (d.n > 0 ? `${Math.round(d.p * 100)} %  (n = ${nf(d.n)})` : "aucun match"));
+    .attr("x", d => ctx.bx(d.p) + 3)
+    .text(d => (d.n > 0 ? `${Math.round(d.p * 100)} %` : "aucun match"));
 }
 
 // Bascule gagnés <-> perdus, en étapes enchaînées comme en PC 5 (fromColorStripsToLinePlots) :

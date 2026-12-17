@@ -7,7 +7,8 @@
 #view-globe #gl-play { padding: 4px 10px; cursor: pointer; }
 
 /* Zoom : boutons accolés (comme les bascules des autres onglets) */
-#view-globe .gl-zoom { display: flex; }
+#view-globe #gl-map { position: relative; }
+#view-globe .gl-zoom { display: flex; position: absolute; left: 10px; top: 8px; z-index: 1; }
 #view-globe .gl-zoom button { min-width: 30px; padding: 4px 10px; border: 1px solid var(--muted); background: var(--panel); cursor: pointer; }
 #view-globe .gl-zoom button + button { border-left: 0; }
 #view-globe .gl-zoom button:hover { background: var(--chip); }
@@ -30,7 +31,6 @@
 #view-globe .gl-badge { fill: #444; }
 #view-globe .gl-rank { fill: #fff; font-size: 9px; font-weight: bold; }
 #view-globe .gl-name { fill: #222; font-size: 9.5px; stroke: #fff; stroke-width: 3px; paint-order: stroke; }
-#view-globe .gl-year { fill: #ccc; font-size: 40px; font-weight: bold; }
 
 /* Légende (TD 5 : dégradé fait de lignes + axe à droite) */
 #view-globe .gl-legend-title { fill: #444; font-weight: bold; }

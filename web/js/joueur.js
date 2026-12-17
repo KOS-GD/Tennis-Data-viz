@@ -53,13 +53,13 @@
     ],
     LEVEL_KEY: { "Grand Chelem": "slam", "Masters 1000": "masters" },   // tout le reste : « other »
 
-    // Profil (coordonnées du viewBox ; le SVG s'adapte à la largeur)
-    W: 640, H: 500,
-    RADAR: { cx: 320, cy: 255, R: 165, r0: 22 },
+    // Profil (coordonnées du viewBox) : hauteur fixe, largeur ajustée à la colonne (fitProfile)
+    W: 640, H: 500, PX_H: 390,
+    RADAR: { cx: 320, cy: 258, R: 205, r0: 26 },   // aussi grand que la hauteur le permet (libellés compris)
     DOTS: { x0: 200, x1: 610, y0: 62, dy: 63 },
 
     // Frise de carrière, toute la largeur de l'onglet (y de début et de fin de chaque panneau)
-    TL: { W: 1160, H: 500, left: 56, right: 120, rank: [10, 150], titles: [176, 306], bars: [332, 470] },
+    TL: { W: 1160, H: 620, left: 56, right: 120, rank: [10, 150], titles: [176, 306], bars: [332, 590] },
     GAP_MONTHS: 4,      // repli sans player_rankings.csv : plus de 4 mois sans match, la courbe s'interrompt
     LABEL_GAP: 12,      // écart minimal entre deux étiquettes de fin de courbe
 
@@ -106,7 +106,14 @@
       }), d => d.id);
       prepareData(rows);
       initControls();
+      fitProfile();
       drawGrids();
+      placeLegend();
+      let resizeTimer;
+      window.addEventListener("resize", () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => { redrawProfile(); placeTitleKey(); }, 150);
+      });
       initTimeline();
       ctx.DEFAULT_NAMES.map(n => ctx.byName.get(n)).filter(Boolean).forEach(p => addPlayer(p.id, false));
       update();
@@ -425,7 +432,6 @@
       .text(a => a.label);
     labels.append("text").attr("class", "range").attr("dy", (_, i) => below(i) ? "2em" : "1em")
       .text(a => `${pct(ctx.dom[a.key].min)} – ${pct(ctx.dom[a.key].max)}`);
-    axisHover(labels);
 
     // Barres alignées : une ligne par critère, graduée en % réels (min, médiane, max du groupe).
     const rows = ctx.gDots.selectAll("g.row").data(ctx.AXES).join("g")
@@ -446,8 +452,6 @@
       .attr("transform", d => `translate(${xDots(d.t)},0)`)
       .call(g => g.append("line").attr("y1", -7).attr("y2", 7))
       .call(g => g.append("text").attr("y", 26).attr("text-anchor", "middle").text(d => pct(d.v)));
-    axisHover(rows.append("rect").attr("class", "hit")
-      .attr("x", 0).attr("width", ctx.DOTS.x0 - 6).attr("y", -14).attr("height", 28));
   }
 
   function drawProfile(sel) {
@@ -505,11 +509,46 @@
 
   // Bascule radar ↔ barres alignées, en trois étapes (séance 5) :
   // 1. la grille de départ s'efface, 2. les marqueurs glissent, 3. la nouvelle grille apparaît.
+  // Légende du profil alignée à gauche sur le libellé « contre un top 10 » (le plus à gauche dans les deux modes)
+  // Le viewBox prend les proportions de la colonne : les barres vont des cartes jusqu'au bord droit,
+  // le radar (rond) reste centré à la taille que permet la hauteur.
+  function fitProfile() {
+    const w = document.getElementById("jo-chart").clientWidth;
+    ctx.W = w ? Math.max(640, Math.round(ctx.H * w / ctx.PX_H)) : 640;
+    ctx.RADAR.cx = ctx.W / 2;
+    ctx.DOTS.x0 = 160;                 // les libellés des barres partent du bord gauche
+    ctx.DOTS.x1 = ctx.W - 30;          // place pour la graduation du maximum
+    xDots.range([ctx.DOTS.x0, ctx.DOTS.x1]);
+  }
+
+  // Après un redimensionnement : on redessine le profil dans le mode en cours, sans animation
+  function redrawProfile() {
+    if (!ctx.gRadar) return;
+    fitProfile();
+    drawGrids();
+    const dots = state.mode === "dots";
+    [ctx.gRadar, ctx.gPolys].forEach(g => g.attr("opacity", dots ? 0 : 1).attr("pointer-events", dots ? "none" : null));
+    ctx.gDots.attr("opacity", dots ? 1 : 0).attr("pointer-events", dots ? null : "none");
+    ctx.gCIs.attr("opacity", dots ? 1 : 0);
+    drawProfile(state.selected.map(s => ({ ...s, p: ctx.players.get(s.id) })));
+    placeLegend();
+  }
+
+  function placeLegend() {
+    const g = state.mode === "dots" ? ctx.gDots.selectAll("g.row") : ctx.gRadar.selectAll("g.axis-label");
+    const label = g.filter(a => a.key === "top10").select("text.label").node();
+    const chart = document.getElementById("jo-chart");
+    if (!label || !chart) return;
+    const left = label.getBoundingClientRect().left - chart.getBoundingClientRect().left;
+    d3.select("#view-joueur .layout .legend").style("margin-left", `${Math.max(0, Math.round(left)) + 12}px`);
+  }
+
   function setMode(mode) {
     if (mode === state.mode) return;
     state.mode = mode;
     d3.select("#jo-mode").selectAll("button").classed("on", d => d[0] === mode);
     d3.select("#jo-key-ci").attr("hidden", mode === "dots" ? null : true);
+    placeLegend();
     hideTooltip();
 
     const toDots = mode === "dots";
@@ -575,6 +614,17 @@
       .append("path").attr("transform", "translate(6,6.5)").attr("fill", "#444")
       .attr("d", d => d3.symbol(d.symbol, d.size)());
     items.append("span").text(d => d.label);
+    placeTitleKey();
+  }
+
+  // Légende des titres : le premier symbole centré sur l'axe des ordonnées de la frise
+  function placeTitleKey() {
+    const svg = document.querySelector("#jo-timeline svg");
+    const div = document.getElementById("jo-timeline");
+    if (!svg || !div) return;
+    const r = svg.getBoundingClientRect();
+    const axisX = r.left - div.getBoundingClientRect().left + ctx.TL.left * (r.width / ctx.TL.W);
+    d3.select("#jo-title-key").style("margin-left", `${Math.max(0, Math.round(axisX - 6))}px`);   // symbole : 12 px de large
   }
 
   // Position horizontale d'une date pour un joueur : la date elle-même, ou son âge à cette date.
@@ -699,8 +749,11 @@
 
     // --- 3. Victoires / défaites par saison : une rangée par joueur, mêmes échelles (small multiples)
     const n = sel.length, rowH = (T.bars[1] - T.bars[0]) / n;
-    const maxN = d3.max(sel, s => d3.max([...s.p.seasons.values()], d => Math.max(d.w, d.l))) || 1;
-    const yB = d3.scaleLinear().domain([-maxN, maxN]).range([rowH - 4, 4]);
+    // même nombre de pixels par match en haut (victoires) et en bas (défaites) ; chaque côté va jusqu'à son
+    // maximum, pour ne pas laisser de place vide sous la ligne 0 (il y a bien moins de défaites que de victoires)
+    const maxW = d3.max(sel, s => d3.max([...s.p.seasons.values()], d => d.w)) || 1;
+    const maxL = d3.max(sel, s => d3.max([...s.p.seasons.values()], d => d.l)) || 1;
+    const yB = d3.scaleLinear().domain([-maxL, maxW]).range([rowH - 4, 4]);
     const rows = tl.rows.selectAll("g.tl-row").data(sel, d => d.id)
       .join(enter => {
         const g = enter.append("g").attr("class", "tl-row");
@@ -713,7 +766,7 @@
       .attr("transform", (d, i) => `translate(0,${T.bars[0] + i * rowH})`);
     rows.select(".tl-rowname").attr("fill", color).text(d => n > 1 ? shortName(d.p.name) : "");
     // une seule rangée : graduations en haut et en bas ; plusieurs : en haut seulement (sinon elles se touchent)
-    rows.select(".tl-yaxis").call(d3.axisLeft(yB).tickValues(n > 1 ? [0, maxN] : [-maxN, 0, maxN])
+    rows.select(".tl-yaxis").call(d3.axisLeft(yB).tickValues(n > 1 ? [0, maxW] : [-maxL, 0, maxW])
       .tickFormat(v => Math.abs(v)).tickSize(3));
     rows.select(".tl-zero").attr("x1", T.left).attr("x2", T.W - T.right).attr("y1", yB(0)).attr("y2", yB(0));
     rows.each(function (s) {
@@ -865,57 +918,12 @@
     moveTooltip(e);
   }
 
+  // Survol d'une marque du profil : le nom du joueur, le critère et la valeur, rien d'autre
   function showMarkTooltip(e, d) {
     const p = ctx.players.get(d.id), a = d.axis, o = p.val[a.key];
-    showTip(e, `<b>${p.name}</b><br>${a.title}
-      <div class="big">${pct(o.v)}</div>
-      IC 95 % : ${pct(o.ci[0])} – ${pct(o.ci[1])}<br>
-      <span class="faint">${fmtInt(o.k)} sur ${fmtInt(o.n)} ${a.unit}${o.low ? " (peu de données)" : ""}<br>
-      médiane du groupe : ${pct(ctx.dom[a.key].median)}</span>`);
+    showTip(e, `<b>${p.name}</b><br>${a.title}<div class="big">${pct(o.v)}</div>`);
   }
 
-  // Survol d'un critère : évolution saison par saison des joueurs sélectionnés.
-  function axisHover(sel) {
-    sel.on("pointerenter", (e, a) => {
-        if (!state.selected.length) return;
-        d3.select("#jo-tooltip").attr("hidden", null)
-          .html(`<b>${a.title}</b><br><span class="faint">Saison par saison (au moins ${a.minYear} ${a.unit})</span>`)
-          .node().appendChild(sparkline(a));
-        moveTooltip(e);
-      })
-      .on("pointermove", moveTooltip)
-      .on("pointerleave", hideTooltip);
-  }
-
-  function sparkline(a) {
-    const w = 260, h = 110, m = { t: 8, r: 10, b: 20, l: 44 };
-    const series = state.selected.map(s => {
-      const p = ctx.players.get(s.id);
-      const pts = d3.range(p.first, p.last + 1).map(y => {
-        const o = p.years[a.key].get(y);
-        return { y, v: o && o.n >= a.minYear ? o.k / o.n : null };
-      });
-      return { slot: s.slot, pts };
-    });
-    const svg = d3.create("svg").attr("width", w).attr("height", h).attr("class", "spark");
-    const all = series.flatMap(s => s.pts), known = all.filter(d => d.v != null);
-    if (!known.length) {
-      svg.attr("height", 24).append("text").attr("y", 16).text("Pas assez de données par saison");
-      return svg.node();
-    }
-    const x = d3.scaleLinear().domain(d3.extent(all, d => d.y)).range([m.l, w - m.r]);
-    const y = d3.scaleLinear().domain(d3.extent(known, d => d.v)).nice().range([h - m.b, m.t]);
-    const line = d3.line().defined(d => d.v != null).x(d => x(d.y)).y(d => y(d.v));
-    svg.append("g").attr("transform", `translate(0,${h - m.b})`)
-      .call(d3.axisBottom(x).tickValues(x.domain()).tickFormat(d3.format("d")).tickSize(3));
-    svg.append("g").attr("transform", `translate(${m.l},0)`)
-      .call(d3.axisLeft(y).tickValues(y.domain()).tickFormat(v => `${fr.format(".0f")(v * 100)} %`).tickSize(3));
-    svg.selectAll("path.spark-line").data(series).join("path")
-      .attr("class", "spark-line")
-      .attr("stroke", color)
-      .attr("d", d => line(d.pts));
-    return svg.node();
-  }
 
   function moveTooltip(e) {
     const tip = document.getElementById("jo-tooltip"), pad = 14;
