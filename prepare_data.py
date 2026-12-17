@@ -10,30 +10,21 @@ import pandas as pd
 
 RAW = Path("data/raw")
 SACKMANN = RAW / "tennis-sackmann-archive" / "atp"
-SLAM = RAW / "tennis-sackmann-archive" / "slam_pointbypoint"
 CHARTING = RAW / "tennis_MatchChartingProject"
 OUT = Path("web/data")
 
 FIRST_YEAR = 1991
 SURFACES = ["Hard", "Clay", "Grass", "Carpet"]
-SLAM_SURFACE = {"ausopen": "Hard", "frenchopen": "Clay", "wimbledon": "Grass", "usopen": "Hard"}
-SLAM_NAME = {"ausopen": "Australian Open", "frenchopen": "Roland Garros",
-             "wimbledon": "Wimbledon", "usopen": "US Open"}
 LEVELS = {"G": "Grand Chelem", "M": "Masters 1000", "F": "Masters Cup",
           "A": "ATP 250/500", "D": "Coupe Davis", "O": "Jeux olympiques"}
 
-SERVE_STATS = ["ace", "df", "svpt", "1stIn", "1stWon", "2ndWon", "SvGms", "bpSaved", "bpFaced"]
+SERVE_STATS = ["ace", "svpt", "1stWon", "2ndWon", "bpSaved", "bpFaced"]
 
-CHARTING_STATS = ["Overview", "ServeBasics", "ServeDirection", "ServeInfluence", "SvBreakTotal",
-                  "SvBreakSplit", "KeyPointsServe", "KeyPointsReturn", "ReturnOutcomes", "ReturnDepth",
-                  "Rally", "ShotTypes", "ShotDirection", "ShotDirOutcomes", "NetPoints", "SnV"]
+CHARTING_STATS = ["Overview", "ServeDirection", "NetPoints"]
 
 def snake(name: str) -> str:
     name = name.replace("+", "plus")
     return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name).lower()
-
-def side(is_winner: pd.Series) -> pd.Series:
-    return is_winner.map({True: "w", False: "l"})
 
 def to_int(df: pd.DataFrame, cols) -> pd.DataFrame:
     for c in cols:
@@ -61,21 +52,18 @@ def prepare_atp_matches() -> pd.DataFrame:
     df["date"] = pd.to_datetime(df["tourney_date"].astype(int).astype(str), format="%Y%m%d")
     df["level"] = df["tourney_level"].map(LEVELS)
     keep = {"tourney_id": "tourney_id", "date": "date", "tourney_name": "tournament", "level": "level",
-            "surface": "surface", "round": "round", "best_of": "best_of", "minutes": "minutes",
-            "score": "score"}
+            "surface": "surface", "round": "round"}
     for s, p in [("winner", "w"), ("loser", "l")]:
-        for col in ["id", "name", "rank", "rank_points", "seed", "entry", "age", "ht", "hand", "ioc"]:
+        for col in ["id", "name", "rank", "age", "hand", "ioc"]:
             keep[f"{s}_{col}"] = f"{p}_{col}"
     for p in "wl":
         for col in SERVE_STATS:
             keep[f"{p}_{col}"] = f"{p}_{snake(col)}"
     df = df[list(keep)].rename(columns=keep).sort_values(["date", "tourney_id"]).reset_index(drop=True)
-    df.insert(0, "match_id", df.index + 1)
     df["date"] = df["date"].dt.strftime("%Y-%m-%d")
-    df["score"] = df["score"].str.strip()
     df["w_age"] = df["w_age"].round(1)
     df["l_age"] = df["l_age"].round(1)
-    ints = [f"{p}_{c}" for p in "wl" for c in ["rank", "rank_points", "seed", "ht"]] + ["minutes"]
+    ints = [f"{p}_rank" for p in "wl"]
     ints += [c for c in df.columns if c[:2] in ("w_", "l_") and c[2:] in map(snake, SERVE_STATS)]
     return to_int(df, ints)
 
@@ -100,61 +88,24 @@ def prepare_charting() -> dict:
     def pick(a, b):
         return m[a].where(p1_won, m[b]).values, m[b].where(p1_won, m[a]).values
     w_name, l_name = pick("Player 1", "Player 2")
-    w_hand, l_hand = pick("Pl 1 hand", "Pl 2 hand")
     matches = pd.DataFrame({
         "match_id": m["id"].values,
         "date": m["date"].dt.strftime("%Y-%m-%d").values,
-        "tournament": m["Tournament"].values, "round": m["Round"].values,
-        "surface": m["Surface"].values, "best_of": m["best_of"].astype(int).values,
-        "court": m["Court"].values, "umpire": m["Umpire"].values,
-        "w_name": w_name, "l_name": l_name, "w_hand": w_hand, "l_hand": l_hand,
-        "first_server": side(p1_won).values,
+        "surface": m["Surface"].values,
+        "w_name": w_name, "l_name": l_name,
     })
     ids = m["id"]
-    p1_is_w = p1_won
     name_side = pd.concat([
         pd.DataFrame({"match_id": m.index, "player": w_name, "side": "w"}),
         pd.DataFrame({"match_id": m.index, "player": l_name, "side": "l"})])
-    pts = pts[pts["match_id"].isin(ids.index)].copy()
-    w1 = pts["match_id"].map(p1_is_w)
-    points = pd.DataFrame({
-        "match_id": pts["match_id"].map(ids).values,
-        "pt": pts["Pt"].values,
-        "w_sets": pts["Set1"].where(w1, pts["Set2"]).values,
-        "l_sets": pts["Set2"].where(w1, pts["Set1"]).values,
-        "w_games": pts["Gm1"].where(w1, pts["Gm2"]).values,
-        "l_games": pts["Gm2"].where(w1, pts["Gm1"]).values,
-        "score": pts["Pts"].values,
-        "tiebreak_set": pts["TbSet"].astype(str).str.lower().isin(["true", "1"]).astype(int).values,
-        "server": side((pts["Svr"] == 1) == w1).values,
-        "first": pts["1st"].values, "second": pts["2nd"].values,
-        "point_winner": side((pts["PtWinner"] == 1) == w1).values,
-    })
-    points = to_int(points, ["w_sets", "l_sets", "w_games", "l_games"])
-    out = {"charting_matches": matches, "charting_points": points.sort_values(["match_id", "pt"])}
+    out = {"charting_matches": matches}
     for name in CHARTING_STATS:
         s = pd.read_csv(CHARTING / f"charting-m-stats-{name}.csv", encoding_errors="replace")
         s = s[s["match_id"].isin(ids.index)].rename(columns={"set": "row"})
-        if name == "Rally":
-            s = s.merge(name_side.rename(columns={"player": "server", "side": "pl1_side"}),
-                        on=["match_id", "server"])
-            parts = s["row"].astype(str).str.extract(r"^(Total|1-3|4-6|7-9|10)(?:-([12]))?$")
-            s["row"] = parts[0]
-            s["server"] = parts[1].map({"1": "pl1", "2": "pl1"}).fillna("all")
-            s.loc[s["server"] == "pl1", "server"] = s["pl1_side"]
-            s = s.drop_duplicates(["match_id", "server", "row"])
-            pl1_w = s["pl1_side"] == "w"
-            for stat in ["won", "winners", "forced", "unforced"]:
-                a, b = s[f"pl1_{stat}"], s[f"pl2_{stat}"]
-                s[f"w_{stat}"], s[f"l_{stat}"] = a.where(pl1_w, b), b.where(pl1_w, a)
-            s = s[["match_id", "server", "row", "pts"] + [f"{p}_{x}" for p in "wl"
-                                                       for x in ["won", "winners", "forced", "unforced"]]]
-            key = ["match_id", "server", "row"]
-        else:
-            s = s.merge(name_side, on=["match_id", "player"]).drop(columns="player") \
-                 .rename(columns={"side": "player"})
-            s = s.drop_duplicates(["match_id", "player", "row"])
-            key = ["match_id", "player", "row"]
+        s = s.merge(name_side, on=["match_id", "player"]).drop(columns="player") \
+             .rename(columns={"side": "player"})
+        s = s.drop_duplicates(["match_id", "player", "row"])
+        key = ["match_id", "player", "row"]
         s["match_id"] = s["match_id"].map(ids)
         s = s.rename(columns=snake)
         s = s[key + [c for c in s.columns if c not in key]].sort_values(key)
@@ -164,106 +115,6 @@ def prepare_charting() -> dict:
             s[c] = (pd.to_numeric(s[c].astype(str).str.rstrip("%"), errors="coerce") / 100).round(3)
         out[f"charting_{snake(name)}"] = to_int(s, [c for c in values if c not in pct])
     return out
-
-SLAM_POINT_COLS = {"ElapsedTime": "elapsed", "SetNo": "set_no", "GameNo": "game_no",
-                   "PointNumber": "pt", "ServeNumber": "serve_no", "ServeIndicator": "serve_indicator",
-                   "Speed_KMH": "speed_kmh", "RallyCount": "rally_count", "Rally": "rally",
-                   "ServeWidth": "serve_width", "ServeDepth": "serve_depth", "ReturnDepth": "return_depth",
-                   "WinnerShotType": "winner_shot_type", "WinnerType": "winner_type"}
-SLAM_SIDE_COLS = {"Ace": "ace", "DoubleFault": "df", "Winner": "winner", "UnfErr": "unforced",
-                  "ForcedError": "forced", "NetPoint": "net", "NetPointWon": "net_won",
-                  "BreakPoint": "bp", "BreakPointWon": "bp_won", "DistanceRun": "dist_run",
-                  "GamesWon": "games", "Score": "score"}
-
-def prepare_slam() -> dict:
-    matches, points = [], []
-    for mf in sorted(SLAM.glob("*-matches.csv")):
-        if mf.stem.count("-") != 2:
-            continue
-        pf = mf.with_name(mf.name.replace("-matches", "-points"))
-        m = pd.read_csv(mf, encoding_errors="replace")
-        m = m[m["match_num"].astype(str).str.match(r"^1\d{3}$")]
-        p = pd.read_csv(pf, encoding_errors="replace", low_memory=False)
-        p = p[p["match_id"].isin(m["match_id"])]
-        p = p[pd.to_numeric(p["PointWinner"], errors="coerce").isin([1, 2])]
-        p["PointNumber"] = pd.to_numeric(p["PointNumber"], errors="coerce")
-        p = p.dropna(subset=["PointNumber"]).sort_values(["match_id", "PointNumber"])
-        m["file"] = mf.stem.replace("-matches", "")
-        matches.append(m)
-        points.append(p)
-    m = pd.concat(matches, ignore_index=True)
-    p = pd.concat(points, ignore_index=True)
-    sets = p[pd.to_numeric(p["SetWinner"], errors="coerce").isin([1, 2])] \
-        .groupby(["match_id", "SetWinner"]).size().unstack(fill_value=0)
-    sets.columns = [int(c) for c in sets.columns]
-    m = m.set_index("match_id").join(sets, how="inner")
-    m = m[(m[1] == 3) ^ (m[2] == 3)].copy()
-    p1_won = m[1] == 3
-    m["slam_key"] = m["slam"]
-    m = m.sort_values(["year", "slam_key", "match_num"])
-    m["id"] = range(1, len(m) + 1)
-    p1_won = p1_won[m.index]
-    def pick(a, b):
-        return m[a].where(p1_won, m[b]).values, m[b].where(p1_won, m[a]).values
-    w_name, l_name = pick("player1", "player2")
-    w_ioc, l_ioc = pick("nation1", "nation2")
-    slam_matches = pd.DataFrame({
-        "match_id": m["id"].values, "year": m["year"].values,
-        "tournament": m["slam"].map(SLAM_NAME).values, "surface": m["slam"].map(SLAM_SURFACE).values,
-        "round": m["round"].values, "match_num": m["match_num"].values, "court": m["court_name"].values,
-        "w_name": w_name, "l_name": l_name, "w_ioc": w_ioc, "l_ioc": l_ioc,
-    })
-    p = p[p["match_id"].isin(m.index)].copy()
-    w1 = p["match_id"].map(p1_won)
-    out = pd.DataFrame({"match_id": p["match_id"].map(m["id"]).values})
-    for raw, new in SLAM_POINT_COLS.items():
-        out[new] = p[raw].values if raw in p.columns else pd.NA
-    out["server"] = side((pd.to_numeric(p["PointServer"]) == 1) == w1).values
-    out["point_winner"] = side((pd.to_numeric(p["PointWinner"]) == 1) == w1).values
-    for raw, new in SLAM_SIDE_COLS.items():
-        a, b = p.get(f"P1{raw}"), p.get(f"P2{raw}")
-        if a is None:
-            out[f"w_{new}"] = out[f"l_{new}"] = pd.NA
-            continue
-        out[f"w_{new}"] = a.where(w1, b).values
-        out[f"l_{new}"] = b.where(w1, a).values
-    out["rally_count"] = pd.to_numeric(out["rally_count"], errors="coerce") \
-        .fillna(pd.to_numeric(out.pop("rally"), errors="coerce"))
-    out["serve_no"] = out.pop("serve_indicator")
-    out = out.drop(columns=["winner_type"])
-    out["speed_kmh"] = pd.to_numeric(out["speed_kmh"], errors="coerce").replace(0, pd.NA)
-    for c in ["serve_width", "serve_depth", "return_depth", "winner_shot_type"]:
-        out[c] = out[c].replace({"0": pd.NA, 0: pd.NA})
-    for c in ["w_dist_run", "l_dist_run"]:
-        out[c] = pd.to_numeric(out[c], errors="coerce").round(1).replace(0, pd.NA)
-    out = out.drop(columns=[c for c in out.columns if out[c].isna().all()])
-    ints = [c for c in out.columns if c in ("pt", "set_no", "game_no", "serve_no", "speed_kmh", "rally_count")
-            or (c[:2] in ("w_", "l_") and c[2:] in ("ace", "df", "winner", "unforced", "forced", "net",
-                                                     "net_won", "bp", "bp_won", "games"))]
-    out = to_int(out, ints)
-    return {"slam_matches": slam_matches, "slam_points": out.sort_values(["match_id", "pt"])}
-
-def prepare_charting_player_info(matches: pd.DataFrame) -> pd.DataFrame:
-    players = pd.read_csv(SACKMANN / "atp_players.csv", encoding_errors="replace", low_memory=False)
-    ranks = pd.concat((pd.read_csv(f) for f in sorted(SACKMANN.glob("atp_rankings_*.csv"))),
-                      ignore_index=True).drop_duplicates(["ranking_date", "player"])
-    players["name"] = (players["name_first"].fillna("") + " " + players["name_last"].fillna("")).str.strip()
-    players["n_ranks"] = players["player_id"].map(ranks["player"].value_counts()).fillna(0)
-    players = players.sort_values("n_ranks", ascending=False).drop_duplicates("name").set_index("name")
-    ranks["date"] = pd.to_datetime(ranks["ranking_date"].astype(str), format="%Y%m%d")
-    ranks = ranks.sort_values("date")
-    rows = []
-    for p in "wl":
-        d = pd.DataFrame({"match_id": matches["match_id"], "player": p,
-                          "date": pd.to_datetime(matches["date"]),
-                          "atp_id": matches[f"{p}_name"].map(players["player_id"]),
-                          "ioc": matches[f"{p}_name"].map(players["ioc"])})
-        known = d.dropna(subset=["atp_id"]).astype({"atp_id": int}).sort_values("date")
-        r = pd.merge_asof(known, ranks[["date", "player", "rank"]].rename(columns={"player": "atp_id"}),
-                          on="date", by="atp_id", direction="backward", tolerance=pd.Timedelta(days=60))
-        rows.append(d.merge(r[["match_id", "rank"]], on="match_id", how="left"))
-    out = pd.concat(rows, ignore_index=True).drop(columns="date")
-    return to_int(out, ["atp_id", "rank"]).sort_values(["match_id", "player"])
 
 RANK_MIN_MATCHES = 50
 RANK_MAX_GAP_DAYS = 183
@@ -419,24 +270,18 @@ def prepare_player_photos(atp_matches: pd.DataFrame) -> pd.DataFrame:
     players["source"] = "https://commons.wikimedia.org/wiki/File:" + players["file"]
     return players[["player_id", "name", "wikidata_id", "photo", "author", "licence", "source"]]
 
-GZIP = {"charting_points", "slam_points"}
-
 def save(df: pd.DataFrame, name: str) -> None:
-    path = OUT / (f"{name}.csv.gz" if name in GZIP else f"{name}.csv")
-    df.to_csv(path, index=False, compression={"method": "gzip", "mtime": 0} if name in GZIP else None)
+    path = OUT / f"{name}.csv"
+    df.to_csv(path, index=False)
     print(f"{path} : {len(df):,} lignes, {path.stat().st_size / 1e6:.1f} Mo")
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for old in list(OUT.glob("*.csv")) + list(OUT.glob("*.csv.gz")):
+    for old in OUT.glob("*.csv"):
         old.unlink()
     save(prepare_atp_matches(), "atp_matches")
-    charting = prepare_charting()
-    for name, df in charting.items():
+    for name, df in prepare_charting().items():
         save(df, name)
-    for name, df in prepare_slam().items():
-        save(df, name)
-    save(prepare_charting_player_info(charting["charting_matches"]), "charting_player_info")
     save(prepare_player_rankings(pd.read_csv(OUT / "atp_matches.csv")), "player_rankings")
     save(prepare_country_surface(pd.read_csv(OUT / "atp_matches.csv")), "country_surface")
     save(prepare_year_top10(), "year_top10")

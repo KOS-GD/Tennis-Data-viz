@@ -5,13 +5,13 @@
     MAX_PLAYERS: 3,
     DEFAULT_NAMES: ["Roger Federer", "Rafael Nadal"],
     AXES: [
-      { key: "hard",   label: "Dur",              title: "Victoires sur dur",          unit: "matchs",          minN: 20,  minYear: 5 },
-      { key: "clay",   label: "Terre",            title: "Victoires sur terre battue", unit: "matchs",          minN: 20,  minYear: 5 },
-      { key: "grass",  label: "Gazon",            title: "Victoires sur gazon",        unit: "matchs",          minN: 20,  minYear: 5 },
-      { key: "serve",  label: "Service",          title: "Points gagnés au service",   unit: "points",          minN: 500, minYear: 200 },
-      { key: "return", label: "Retour",           title: "Points gagnés au retour",    unit: "points",          minN: 500, minYear: 200 },
-      { key: "bp",     label: "Balles de break",  title: "Balles de break sauvées",    unit: "balles de break", minN: 50,  minYear: 10 },
-      { key: "top10",  label: "Contre le top 10", title: "Victoires contre un top 10", unit: "matchs",          minN: 20,  minYear: 3 },
+      { key: "hard",   label: "Dur",              title: "Victoires sur dur", minN: 20 },
+      { key: "clay",   label: "Terre",            title: "Victoires sur terre battue", minN: 20 },
+      { key: "grass",  label: "Gazon",            title: "Victoires sur gazon", minN: 20 },
+      { key: "serve",  label: "Service",          title: "Points gagnés au service", minN: 500 },
+      { key: "return", label: "Retour",           title: "Points gagnés au retour", minN: 500 },
+      { key: "bp",     label: "Balles de break",  title: "Balles de break sauvées", minN: 50 },
+      { key: "top10",  label: "Contre le top 10", title: "Victoires contre un top 10", minN: 20 },
     ],
     SURFACE_KEY: { Hard: "hard", Clay: "clay", Grass: "grass" },
     HAND: { R: "droitier", L: "gaucher" },
@@ -29,7 +29,6 @@
     RADAR: { cx: 320, cy: 258, R: 205, r0: 26 },
     DOTS: { x0: 200, x1: 610, y0: 62, dy: 63 },
     TL: { W: 1160, H: 694, left: 56, right: 120, rank: [24, 160], titles: [214, 344], bars: [404, 664] },
-    GAP_MONTHS: 4,
     LABEL_GAP: 12,
     RIV: { W: 380, N: 8, top: 34, row: 22, name: 112, mid: 250, half: 100 },
     STAGE: 600, T_FADE: 250, T_MOVE: 650, T_STAGGER: 45, T_BAR: 12,
@@ -40,7 +39,6 @@
   const pct = v => `${fr.format(".1f")(v * 100)} %`;
   const initials = name => name.split(" ").map(w => w[0]).join("").slice(0, 3);
   const rankText = r => (r === 1 ? "1er" : `${r}e`);
-  const fmtDate = d3.timeFormat("%d/%m/%Y");
   const YEAR_MS = 365.25 * 864e5;
   const shortName = name => {
     const w = name.split(" ");
@@ -56,9 +54,7 @@
       const season = +row.tourney_id.slice(0, 4);
       return Object.assign(d3.autoType(row), { season });
     };
-    const photos = d3.csv("data/player_photos.csv").catch(() => []);
-    const rankings = d3.csv("data/player_rankings.csv").catch(() => []);
-    Promise.all([d3.csv("data/atp_matches.csv", parseRow), photos, rankings]).then(([rows, ph, rk]) => {
+    Promise.all([d3.csv("data/atp_matches.csv", parseRow), d3.csv("data/player_photos.csv"), d3.csv("data/player_rankings.csv")]).then(([rows, ph, rk]) => {
       ctx.photos = new Map(ph.map(d => [+d.player_id, d]));
       ctx.rankSeries = d3.group(rk.map(d => {
         const [y, m] = d.month.split("-").map(Number);
@@ -92,35 +88,25 @@
     const get = (id, name) => {
       let p = players.get(id);
       if (!p) {
-        p = { id, name, matches: 0, wins: 0, first: Infinity, last: -Infinity, stats: {}, years: {},
-              opponents: new Map(), seasons: new Map(), ranks: [], titles: [], births: [],
-              age: null, ht: null, hand: null, ioc: null };
-        for (const a of ctx.AXES) { p.stats[a.key] = { k: 0, n: 0 }; p.years[a.key] = new Map(); }
+        p = { id, name, matches: 0, first: Infinity, last: -Infinity, stats: {},
+              opponents: new Map(), seasons: new Map(), titles: [], births: [], hand: null, ioc: null };
+        for (const a of ctx.AXES) p.stats[a.key] = { k: 0, n: 0 };
         players.set(id, p);
       }
       return p;
     };
-    const add = (p, key, year, k, n) => {
-      const s = p.stats[key]; s.k += k; s.n += n;
-      let y = p.years[key].get(year);
-      if (!y) p.years[key].set(year, (y = { k: 0, n: 0 }));
-      y.k += k; y.n += n;
-    };
+    const add = (p, key, k, n) => { const s = p.stats[key]; s.k += k; s.n += n; };
     for (const r of rows) {
       const year = r.season;
       for (const [me, op, won] of [["w", "l", 1], ["l", "w", 0]]) {
         const p = get(r[`${me}_id`], r[`${me}_name`]);
         p.matches += 1;
-        p.wins += won;
         p.first = Math.min(p.first, year);
         p.last = Math.max(p.last, year);
         const age = r[`${me}_age`];
-        if (age != null) { p.age = age; p.births.push(r.date - age * YEAR_MS); }
-        if (r[`${me}_ht`] != null) p.ht = r[`${me}_ht`];
+        if (age != null) p.births.push(r.date - age * YEAR_MS);
         if (r[`${me}_hand`]) p.hand = r[`${me}_hand`];
         if (r[`${me}_ioc`]) p.ioc = r[`${me}_ioc`];
-        const rank = r[`${me}_rank`];
-        if (rank != null) p.ranks.push({ date: r.date, rank });
         let s = p.seasons.get(year);
         if (!s) p.seasons.set(year, (s = { year, w: 0, l: 0 }));
         if (won) s.w += 1; else s.l += 1;
@@ -129,18 +115,17 @@
         if (!o) p.opponents.set(oid, (o = { id: oid, name: r[`${op}_name`], w: 0, l: 0 }));
         if (won) o.w += 1; else o.l += 1;
         if (won && r.round === "F" && r.level !== "Coupe Davis") {
-          p.titles.push({ date: r.date, season: year, name: r.tournament, level: r.level,
-                          key: ctx.LEVEL_KEY[r.level] || "other", rank, opp: r[`${op}_name`], score: r.score });
+          p.titles.push({ date: r.date, season: year, name: r.tournament, key: ctx.LEVEL_KEY[r.level] || "other" });
         }
-        if (ctx.SURFACE_KEY[r.surface]) add(p, ctx.SURFACE_KEY[r.surface], year, won, 1);
+        if (ctx.SURFACE_KEY[r.surface]) add(p, ctx.SURFACE_KEY[r.surface], won, 1);
         const oppRank = r[`${op}_rank`];
-        if (oppRank != null && oppRank <= 10) add(p, "top10", year, won, 1);
+        if (oppRank != null && oppRank <= 10) add(p, "top10", won, 1);
         const svpt = r[`${me}_svpt`], w1 = r[`${me}_1st_won`], w2 = r[`${me}_2nd_won`];
-        if (svpt > 0 && w1 != null && w2 != null) add(p, "serve", year, w1 + w2, svpt);
+        if (svpt > 0 && w1 != null && w2 != null) add(p, "serve", w1 + w2, svpt);
         const osv = r[`${op}_svpt`], o1 = r[`${op}_1st_won`], o2 = r[`${op}_2nd_won`];
-        if (osv > 0 && o1 != null && o2 != null) add(p, "return", year, osv - o1 - o2, osv);
+        if (osv > 0 && o1 != null && o2 != null) add(p, "return", osv - o1 - o2, osv);
         const faced = r[`${me}_bp_faced`], saved = r[`${me}_bp_saved`];
-        if (faced > 0 && saved != null) add(p, "bp", year, saved, faced);
+        if (faced > 0 && saved != null) add(p, "bp", saved, faced);
       }
     }
     for (const p of players.values()) {
@@ -166,16 +151,10 @@
 
   function monthlyRanks(p) {
     if (p.monthly) return p.monthly;
-    let series = ctx.rankSeries.get(p.id), maxGap = 1;
-    if (!series) {
-      maxGap = ctx.GAP_MONTHS;
-      series = d3.rollups(p.ranks, v => d3.min(v, d => d.rank), d => d.date.getFullYear() * 12 + d.date.getMonth())
-        .sort((a, b) => a[0] - b[0])
-        .map(([k, rank]) => ({ k, rank, date: new Date(Math.floor(k / 12), k % 12, 15) }));
-    }
+    const series = ctx.rankSeries.get(p.id) || [];
     const pts = [];
     series.forEach((d, i) => {
-      if (i && d.k - series[i - 1].k > maxGap) pts.push({ rank: null, date: null });
+      if (i && d.k - series[i - 1].k > 1) pts.push({ rank: null, date: null });
       pts.push(d);
     });
     return (p.monthly = pts);

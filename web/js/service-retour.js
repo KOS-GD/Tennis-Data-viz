@@ -30,7 +30,7 @@ function initServiceRetour() {
     srCtx.cells = srPrepare(matches);
     srDrawControls();
     srDrawFrame();
-    srDrawCells(srCtx.result, 1);
+    srDrawCells();
     srDrawBars();
     srUpdateBars(0);
   });
@@ -129,19 +129,17 @@ function srRect(sel, sx, ry) {
     .attr("height", d => ctx.y(ry(d)) - ctx.y(ry(d) + ctx.BIN));
 }
 
-function srDrawCells(result, opacity) {
+function srDrawCells() {
   const ctx = srCtx;
-  const layer = d3.select("#srCells").append("g").attr("class", "sr-layer").datum(result);
-  layer.selectAll("rect").data(ctx.cells, d => d.key).enter().append("rect")
+  d3.select("#srCells").selectAll("rect").data(ctx.cells, d => d.key).enter().append("rect")
     .call(srRect, d => d.sx, d => d.ry)
-    .attr("fill", d => ctx.color(Math.max(1, srCount(d, result, ctx.surface))))
-    .attr("opacity", d => (srCount(d, result, ctx.surface) > 0 ? opacity : 0));
-  return layer;
+    .attr("fill", d => ctx.color(Math.max(1, srCount(d, ctx.result, ctx.surface))))
+    .attr("opacity", d => (srCount(d, ctx.result, ctx.surface) > 0 ? 1 : 0));
 }
 
 function srUpdateCells() {
   const ctx = srCtx;
-  d3.select("#srCells").selectAll(".sr-layer rect")
+  d3.select("#srCells").selectAll("rect")
     .transition().duration(ctx.DURATION)
     .attr("fill", d => ctx.color(Math.max(1, srCount(d, ctx.result, ctx.surface))))
     .attr("opacity", d => (srCount(d, ctx.result, ctx.surface) > 0 ? 1 : 0));

@@ -2,7 +2,6 @@ const glCtx = {
   W: 1160,
   H: 700,
   R: 340,
-  MAP_X: 250,
   FADE: 0.35,
   MIN_N: 100,
   MAX_DIFF: 12,
@@ -29,7 +28,6 @@ const glCtx = {
 };
 
 const glFmt = d3.formatLocale({ decimal: ",", thousands: " ", grouping: [3], currency: ["", " €"] });
-const glPct = v => `${glFmt.format(".1f")(v * 100)} %`;
 const glPts = v => `${v > 0 ? "+" : v < 0 ? "−" : ""}${glFmt.format(".1f")(Math.abs(v))} %`;
 
 function initGlobe() {
@@ -37,7 +35,7 @@ function initGlobe() {
     d3.json("data/countries-110m.json"),
     d3.csv("data/country_surface.csv"),
     d3.csv("data/year_top10.csv"),
-    d3.csv("data/player_photos.csv").catch(() => []),
+    d3.csv("data/player_photos.csv"),
   ]).then(function (data) {
     glPrepare(data[0], data[1], data[2], data[3]);
     glDrawControls();
@@ -60,10 +58,7 @@ function glPrepare(world, surface, top10, photos) {
     const se = 100 * Math.sqrt(pc * (1 - pc) / cn + ph * (1 - ph) / hn);
     const lo = diff - 1.96 * se, hi = diff + 1.96 * se;
     const few = cn < ctx.MIN_N || hn < ctx.MIN_N;
-    ctx.stats.set(d.iso, {
-      country: d.country, cn, hn, pc, ph, diff, lo, hi, few,
-      unsure: !few && lo <= 0 && hi >= 0,
-    });
+    ctx.stats.set(d.iso, { country: d.country, diff, few, unsure: !few && lo <= 0 && hi >= 0 });
   });
   const photoOf = new Map(photos.map(d => [d.player_id, d.photo]));
   ctx.top10 = d3.group(top10.map(d => ({
@@ -267,7 +262,7 @@ function glPlacePlayers(animate) {
       d3.select(this).select(".gl-name").transition("hover").duration(200).attr("y", R + 11);
       glHideTooltip();
     })
-    .on("click", (event, d) => { if (window.addJoueur) window.addJoueur(d.id); });
+    .on("click", (event, d) => window.addJoueur(d.id));
   g.select(".gl-rank").text(d => d.rank);
   g.select(".gl-name").text(d => d.name.split(" ").slice(-1)[0]);
   g.transition("gl-year").ease(d3.easeExpInOut)

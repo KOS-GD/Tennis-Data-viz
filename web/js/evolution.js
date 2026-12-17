@@ -8,7 +8,7 @@ const evCtx = {
   MIN_VIOLIN: 2,
   MAX_SELECTED: 3,
   DURATION: 700,
-  SURFACES: ["All", "Hard", "Clay", "Grass"],
+  SURFACES: ["Grass", "Hard", "Clay", "All"],
   NAMES: { All: "Toutes", Hard: "Dur", Clay: "Terre battue", Grass: "Gazon" },
   PLAYERS: [
     { name: "Ivan Lendl", color: "#e34948" },
@@ -53,17 +53,13 @@ function evPrepare(net, overview, matches) {
     const m = byId[d.match_id];
     const pts = points[d.match_id + "|" + d.player];
     if (!m || !pts || pts < evCtx.MIN_POINTS) return;
-    const year = m.date.getFullYear();
-    const decade = Math.floor(year / 10) * 10;
+    const decade = Math.floor(m.date.getFullYear() / 10) * 10;
     if (decade < evCtx.DECADES[0]) return;
     evCtx.rows.push({
       id: evCtx.rows.length,
       name: m[d.player + "_name"],
-      year: year,
       decade: decade,
       surface: m.surface,
-      points: pts,
-      net: d.net_pts,
       pct: 100 * d.net_pts / pts,
       jitter: random() - 0.5,
     });
@@ -71,7 +67,7 @@ function evPrepare(net, overview, matches) {
 }
 
 function evDrawControls() {
-  const order = ["Grass", "Hard", "Clay", "All"];
+  const order = evCtx.SURFACES;
   const setSurface = function (d) {
     evCtx.surface = d;
     d3.select("#ev-surface input").property("value", order.indexOf(d));
@@ -118,7 +114,6 @@ function evDrawAxes() {
   evCtx.gDots = g.append("g");
   evCtx.gBox = g.append("g");
   evCtx.gSelected = g.append("g");
-  evCtx.gCount = g.append("g");
 }
 
 function evKde(values) {
@@ -153,7 +148,6 @@ function evUpdate(animate) {
     const v = (byDecade.get(decade) || []).map(d => d.pct);
     return {
       decade: decade,
-      n: v.length,
       dens: v.length >= ctx.MIN_VIOLIN ? evKde(v) : null,
       box: v.length >= 5 ? evBox(v) : null,
     };
@@ -228,25 +222,19 @@ const evbCtx = {
   BAND_H: 64,
   BAND_GAP: 18,
   R: 3.5,
-  MIN_MATCHES: 1,
   EXCLUDED: ["Grass|2020"],
   SCALE_MIN: 50,
   INDICATORS: [
-    { key: "gap", name: "Écart vainqueur − perdant au service", unit: " %",
-      desc: "% de points gagnés au service par le vainqueur, moins le même % pour le perdant." },
-    { key: "serve", name: "Points gagnés au service", unit: " %",
-      desc: "Part des points gagnés par le serveur." },
-    { key: "ace", name: "Aces par point de service", unit: " %",
-      desc: "Aces pour 100 points de service." },
+    { key: "gap", name: "Écart vainqueur − perdant au service" },
+    { key: "serve", name: "Points gagnés au service" },
+    { key: "ace", name: "Aces par point de service" },
   ],
   indicator: "gap",
   display: "bands",
-  loaded: false,
   busy: false,
 };
 
 function evbInit() {
-  evbCtx.loaded = true;
   d3.csv("data/atp_matches.csv").then(function (matches) {
     evbPrepare(matches);
     evbDrawControls();
@@ -288,9 +276,8 @@ function evbPrepare(matches) {
         const s = sums.get(surface + "|" + season);
         if (!s) return;
         const st = evbStat(ind.key, s);
-        const out = ctx.EXCLUDED.includes(surface + "|" + season);
-        cells.push({ key: surface + "|" + season, surface: surface, season: season, n: s.n, out: out, low: out || s.n < ctx.MIN_MATCHES,
-                     v: st.v, lo: st.lo, hi: st.hi, diff: st.v - refValue });
+        cells.push({ key: surface + "|" + season, surface: surface, season: season, n: s.n,
+                     low: ctx.EXCLUDED.includes(surface + "|" + season), v: st.v, lo: st.lo, hi: st.hi, diff: st.v - refValue });
       });
     });
     ctx.cells[ind.key] = cells;
@@ -332,7 +319,6 @@ function evbDrawControls() {
       if (ctx.busy || d.key === ctx.display) return;
       ctx.display = d.key;
       d3.selectAll("#evb-display button").classed("on", b => b.key === d.key);
-      evbNote();
       if (d.key === "curves") evbToCurves(); else evbToBands();
     });
 }
@@ -408,7 +394,7 @@ function evbDrawOverview() {
       evbSetX();
       evbLayout(d3.transition().duration(600).ease(d3.easeExpInOut));
     });
-  ctx.gBrush = g.append("g").attr("class", "evb-brush").call(ctx.brush);
+  g.append("g").attr("class", "evb-brush").call(ctx.brush);
 }
 
 function evbBandAttrs(sel) {
@@ -422,7 +408,7 @@ function evbDotAttrs(sel) {
   sel.attr("x", d => ctx.x(d.season) - ctx.R).attr("width", 2 * ctx.R)
     .attr("y", d => ctx.y(d.v) - ctx.R).attr("height", 2 * ctx.R)
     .attr("rx", ctx.R).attr("opacity", d => (d.low ? 0 : 1))
-    .attr("fill", d => (d.low ? "url(#evb-hatch)" : ctx.COLORS[d.surface]));
+    .attr("fill", d => ctx.COLORS[d.surface]);
 }
 
 function evbInd() {
@@ -435,10 +421,8 @@ function evbUpdate(animate) {
   const cells = ctx.cells[ind.key];
   const ok = cells.filter(d => d.n >= ctx.SCALE_MIN);
   ctx.y.domain([d3.min(ok, d => d.lo), d3.max(ok, d => d.hi)]).nice().clamp(true);
-  ctx.color.clamp(true);
-  const maxDiff = d3.max(ok, d => Math.abs(d.diff));
-  ctx.maxDiff = Math.ceil(maxDiff * 2) / 2;
-  ctx.color.domain([-ctx.maxDiff, 0, ctx.maxDiff]);
+  const maxDiff = Math.ceil(d3.max(ok, d => Math.abs(d.diff)) * 2) / 2;
+  ctx.color.domain([-maxDiff, 0, maxDiff]);
   ctx.gMarks.selectAll("rect").data(cells, d => d.key)
     .join("rect").attr("class", "evb-mark")
     .on("mouseenter", (event, d) => evShowTooltip(event, evbTooltip(d)))
@@ -449,13 +433,11 @@ function evbUpdate(animate) {
     .attr("class", "evb-ov-line").attr("stroke", s => ctx.COLORS[s])
     .attr("d", s => d3.line().defined(d => !d.low).x(d => ctx.ox(d.season)).y(d => ctx.oy(d.v))(cells.filter(d => d.surface === s)));
   evbLegend();
-  evbNote();
   evbLayout(d3.transition().duration(animate ? 700 : 0).ease(d3.easeExpInOut));
 }
 
 function evbLayout(t) {
   const ctx = evbCtx;
-  const cells = ctx.cells[ctx.indicator];
   const ticks = ctx.x.ticks(Math.min(12, ctx.period[1] - ctx.period[0] + 1)).filter(Number.isInteger);
   ctx.gXAxis.transition(t).call(d3.axisBottom(ctx.x).tickValues(ticks).tickFormat(d3.format("d")).tickSize(3));
   const marks = ctx.gMarks.selectAll("rect").transition(t);
@@ -471,7 +453,7 @@ function evbDrawCurves(t) {
   const line = d3.line().defined(d => !d.low).x(d => ctx.x(d.season)).y(d => ctx.y(d.v));
   const area = d3.area().defined(d => !d.low).x(d => ctx.x(d.season)).y0(d => ctx.y(d.lo)).y1(d => ctx.y(d.hi));
   ctx.gGrid.transition(t).call(d3.axisLeft(ctx.y).ticks(6).tickSize(-ctx.iw).tickFormat(""));
-  ctx.gYAxis.transition(t).call(d3.axisLeft(ctx.y).ticks(6).tickFormat(d => String(d).replace(".", ",") + ind.unit));
+  ctx.gYAxis.transition(t).call(d3.axisLeft(ctx.y).ticks(6).tickFormat(d => String(d).replace(".", ",") + " %"));
   ctx.gCI.selectAll("path").data(bySurface, d => d.surface).join("path")
     .attr("class", "evb-ci").attr("fill", d => ctx.COLORS[d.surface])
     .transition(t).attr("d", d => area(d.values));
@@ -514,7 +496,6 @@ function evbToBands() {
 
 function evbLegend() {
   const ctx = evbCtx;
-  const ind = evbInd();
   const w = 180;
   const div = d3.select("#evb-legend");
   div.selectAll("*").remove();
@@ -533,21 +514,10 @@ function evbLegend() {
   div.classed("evb-bands-only", true);
 }
 
-function evbNote() {
-  const ctx = evbCtx;
-  const ind = evbInd();
-  const how = ctx.display === "bands"
-    ? "Rouge : plus que la moyenne de la surface, bleu : moins."
-    : "Bande claire : intervalle de confiance à 95 %.";
-  d3.select("#evb-note").html(`${ind.desc} ${how} Glisser sur la vue d'ensemble pour choisir la période.`);
-}
-
 function evbTooltip(d) {
-  const ind = evbInd();
   const f = v => v.toFixed(1).replace(".", ",");
   const head = `<b>${evbCtx.NAMES[d.surface]} · ${d.season}</b><br>`;
-  if (d.out) return head + "Valeur écartée";
-  if (d.low) return head + "Pas de valeur";
-  return head + `${f(d.v)}${ind.unit}<br>` +
+  if (d.low) return head + "Valeur écartée";
+  return head + `${f(d.v)} %<br>` +
     `<span class="ev-muted">${d.diff > 0 ? "+" : ""}${f(d.diff)} % / moyenne</span>`;
 }

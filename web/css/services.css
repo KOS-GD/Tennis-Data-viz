@@ -3,14 +3,13 @@
 
 .sv-title { font-size: 15px; font-weight: bold; }
 .sv-pct { font-size: 14px; fill: var(--text); }
-.sv-small { font-size: 11px; fill: var(--muted); }
 .sv-box { font-size: 12px; fill: var(--text); }
 
-#sv-surface { width: 280px; }
-#sv-surface input { width: 100%; margin: 0; accent-color: var(--accent); }
-#sv-surface .sv-ticks { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
-#sv-surface .sv-ticks span { cursor: pointer; }
-#sv-surface .sv-ticks span.on { color: var(--text); font-weight: bold; }
+#sv-surface, #ev-surface { width: 280px; }
+#sv-surface input, #ev-surface input { width: 100%; margin: 0; accent-color: var(--accent); }
+.sv-ticks { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.sv-ticks span { cursor: pointer; }
+.sv-ticks span.on { color: var(--text); font-weight: bold; }
 
 #sv-legend svg { display: block; margin-top: 8px; }
 #sv-legend text { font-size: 11px; fill: var(--muted); }
